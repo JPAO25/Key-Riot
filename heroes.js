@@ -1,0 +1,149 @@
+'use strict';
+// Heroes: who you play as, what they wear, what they have earned, and the ability that cancels boss attacks.
+const HEROES = {
+  nova: { name: 'Nova', role: 'Synth player', c: '#1fb6ff', foe: 'static', skill: 'Force Field', does: 'cancels an attack, clears every bad effect and forgives your next misses' },
+  riff: { name: 'Riff', role: 'Lead guitarist', c: '#ff5a3c', foe: 'woof', skill: 'Power Chord', does: 'cancels an attack and blasts a big chunk off the boss. Outside boss fights it scores bonus points' },
+  koa: { name: 'Koa', role: 'Reggae frontman', c: '#12c4ae', foe: 'kraken', skill: 'High Tide', does: 'cancels an attack, refills your energy and widens your timing' },
+  dazzle: { name: 'Dazzle', role: 'Disco headliner', c: '#ffb81c', foe: 'disco', skill: 'Spotlight', does: 'cancels an attack, then doubles your points and raises your damage' },
+  scratch: { name: 'Scratch', role: 'DJ and producer', c: '#ffcf2a', foe: 'tick', skill: 'Rewind', does: 'cancels an attack and the next one too, and brings back the streak you last lost' } };
+const SLOTS = { head: 'Head', face: 'Face', inst: 'Instrument', back: 'Back' };
+const alb = i => a => GENRES[i].songs.every(k => a.some(x => x.song === k)), beat = b => a => a.some(x => x.boss === b), on = (...d) => a => a.some(x => d.includes(x.diff));
+const GEAR = {
+  g_cap: { slot: 'head', name: 'Black cap', how: 'Finish any song', ok: a => a.length > 0, perk: { xp: .05 } },
+  g_phones: { slot: 'head', name: 'Headphones', how: 'Finish 5 different songs', ok: a => new Set(a.map(x => x.song)).size >= 5, perk: { charge: .06 } },
+  g_straw: { slot: 'head', name: 'Panama hat', how: 'Finish a Hawaiian reggae song on Hard or higher', ok: a => a.some(x => GENRES[0].songs.includes(x.song) && !['easy', 'medium'].includes(x.diff)), perk: { guard: .06 } },
+  g_horn: { slot: 'head', name: 'Horned helmet', how: 'Beat The Woofer', ok: beat('woof'), perk: { dmg: .06 } },
+  g_disco: { slot: 'head', name: 'Mirror helmet', how: 'Beat Mirror King', ok: beat('disco'), perk: { charge: .1 } },
+  g_antenna: { slot: 'head', name: 'Broadcast headset', how: 'Beat Lord Static', ok: beat('static'), perk: { charge: .12 } },
+  g_crown: { slot: 'head', name: 'Crown', how: 'Earn an S grade', ok: a => a.some(x => x.grade === 'S'), perk: { xp: .15 } },
+  f_star: { slot: 'face', name: 'Gold aviators', how: 'Finish a song on Medium', ok: on('medium', 'hard', 'vhard', 'expert'), perk: { xp: .05 } },
+  f_visor: { slot: 'face', name: 'Cyber visor', how: 'Finish a song on Hard', ok: on('hard', 'vhard', 'expert'), perk: { charge: .06 } },
+  f_pixel: { slot: 'face', name: 'Black frames', how: 'Finish a song with Effects on', ok: a => a.some(x => x.fx), perk: { guard: .06 } },
+  i_start: { slot: 'inst', name: 'Electric guitar', how: '', ok: () => true, perk: {} },
+  i_uke: { slot: 'inst', name: 'Ukulele', how: 'Finish every Hawaiian reggae song', ok: alb(0), perk: { guard: .1 } },
+  i_mic: { slot: 'inst', name: 'Golden mic', how: 'Finish every Pop and funk song', ok: alb(1), perk: { xp: .1 } },
+  i_keytar: { slot: 'inst', name: 'Keytar', how: 'Finish every Electronic song', ok: alb(2), perk: { charge: .1 } },
+  i_flame: { slot: 'inst', name: 'Flame V', how: 'Finish every Rock and metal song', ok: alb(3), perk: { dmg: .1 } },
+  i_boom: { slot: 'inst', name: 'Boombox', how: 'Finish every Hip-hop song', ok: alb(4), perk: { dmg: .05, charge: .05 } },
+  b_cape: { slot: 'back', name: 'Velvet cloak', how: 'Finish a 2-player match', ok: () => (save.duels || 0) > 0, perk: { xp: .1 } },
+  b_speakers: { slot: 'back', name: 'Speaker pack', how: 'Finish a song on Very Hard', ok: on('vhard', 'expert'), perk: { dmg: .08 } },
+  b_wings: { slot: 'back', name: 'Neon wings', how: 'Finish a song on Expert', ok: on('expert'), perk: { charge: .15 } },
+  b_kraken: { slot: 'back', name: 'Octopus arms', how: 'Beat DJ Kraken', ok: beat('kraken'), perk: { guard: .1 } },
+  b_gears: { slot: 'back', name: 'Clockwork', how: 'Beat Tick Tyrant', ok: beat('tick'), perk: { charge: .08 } } };
+const PERK = { charge: 'ability charge', dmg: 'boss damage', guard: 'less energy lost', xp: 'XP' };
+const BADGES = {
+  gig: { name: 'First gig', mark: '1', how: 'Finish a song', ok: r => !r.failed }, sharp: { name: 'Sharp', mark: '90', how: 'Reach 90% accuracy', ok: r => !r.failed && r.acc >= 90 },
+  clean: { name: 'Clean sheet', mark: '0', how: 'Finish without a miss', ok: r => !r.failed && r.p.n[4] === 0 }, run: { name: 'On fire', mark: '100', how: 'Hit a streak of 100', ok: r => r.p.max >= 100 },
+  hard: { name: 'Hard headliner', mark: 'H', how: 'Finish on Hard', ok: r => !r.failed && r.p.diff === 'hard' }, vhard: { name: 'Very Hard headliner', mark: 'VH', how: 'Finish on Very Hard', ok: r => !r.failed && r.p.diff === 'vhard' },
+  expert: { name: 'Expert headliner', mark: 'EX', how: 'Finish on Expert', ok: r => !r.failed && r.p.diff === 'expert' }, duel: { name: 'Duel winner', mark: 'VS', how: 'Win a 2-player match', ok: r => r.won },
+  cancel: { name: 'Not today', mark: '!', how: 'Cancel a boss attack with an ability', ok: r => r.p.cancels > 0 },
+  foe: { name: 'Rival beaten', mark: '★', how: 'Beat this hero’s rival boss', ok: r => r.boss && !r.failed && HEROES[r.p.hero].foe === r.boss },
+  ...Object.fromEntries(['woof', 'kraken', 'tick', 'disco', 'static'].map(b => ['b_' + b, { name: b, img: b + '_a', how: 'boss', boss: b, ok: r => r.boss === b && !r.failed }])) };
+const XP_DIFF = { easy: 1, medium: 1.3, hard: 1.6, vhard: 2, expert: 2.5 };
+
+// ---------- saved state
+if ((save.v || 0) < 4) {                                         // the reggae songs were rebuilt: old scores still count for gear, not as bests
+  save.past = {}; for (const k in save.best) if (/^(salt|trade|lava)-/.test(k)) { save.past[k] = save.best[k]; delete save.best[k]; }
+  save.v = 4;
+}
+save.heroes = save.heroes || {}; if (!HEROES[save.hero]) save.hero = 'nova'; if (!HEROES[save.hero2]) save.hero2 = 'riff'; save.owned = save.owned || ['i_start']; save.past = save.past || {};
+for (const k in HEROES) save.heroes[k] = { xp: 0, gear: { inst: 'i_start' }, badges: {}, ...save.heroes[k] };
+const wins = () => Object.entries({ ...save.past, ...save.best }).map(([k, v]) => { const [song, diff, a, b] = k.split('-'); return { song, diff, boss: BOSS[a] ? a : null, fx: a === 'fx' || b === 'fx', ...v }; });
+function newGear() { const a = wins(), got = Object.keys(GEAR).filter(k => !save.owned.includes(k) && GEAR[k].ok(a)); save.owned.push(...got); return got; }
+const level = xp => { let n = 1; while (n < 10 && xp >= 60 * n * (n + 1)) n++; return n; };
+const power = n => n >= 10 ? 1.5 : n >= 5 ? 1.25 : 1;
+const perks = k => { const o = { charge: 0, dmg: 0, guard: 0, xp: 0 }; for (const g_ of Object.values(save.heroes[k].gear)) if (GEAR[g_]) for (const q in GEAR[g_].perk) o[q] += GEAR[g_].perk[q]; return o; };
+const perkText = q => Object.entries(q).map(([k, v]) => k === 'guard' ? `${Math.round(v * 100)}% ${PERK[k]}` : `+${Math.round(v * 100)}% ${PERK[k]}`).join(', ');
+
+// ---------- pictures: each hero has every item rendered on their own body, so layers line up exactly
+const layer = {}, comp = {};
+const load = k => layer[k] || (layer[k] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `img/h_${k}.webp`; }));
+const stackOf = k => { const q = save.heroes[k].gear; return [q.back, q.head || 'bare', q.face, q.inst].filter(Boolean).map(x => k + '_' + x); };
+async function dressHero(k) {
+  const id = stackOf(k).join(); if (comp[k] && comp[k].id === id) return comp[k].c;
+  const ims = await Promise.all(stackOf(k).map(load)), c = document.createElement('canvas'); c.width = c.height = 700; const q = c.getContext('2d'); ims.forEach(i => i && q.drawImage(i, 0, 0));
+  if (stackOf(k).join() === id) comp[k] = { id, c }; return c;
+}
+const HEAD = { nova: [354, 196], riff: [356, 135], koa: [356, 148], dazzle: [353, 159], scratch: [355, 123] };                                            // where each face sits in its picture
+function face(cv_, k) { dressHero(k).then(c => { const q = cv_.getContext('2d'); q.clearRect(0, 0, cv_.width, cv_.height); const [x, y] = HEAD[k], R = 92; q.drawImage(c, x - R, y - R * 1.02, R * 2, R * 2, 0, 0, cv_.width, cv_.height); }); }
+
+// ---------- in the game
+function equip(p, k, bossKey, count) {
+  const H = save.heroes[k], n = level(H.xp), q = perks(k);
+  Object.assign(p, { hero: k, lvl: n, charge: 0, cancels: 0, ward: 0, lost: 0, cast: -9, gain: 100 / (count * .24) * (1 + .05 * (n - 1) + q.charge) * (HEROES[k].foe === bossKey ? 1.5 : 1), dmg: 1 + q.dmg, guard: Math.max(.4, 1 - .03 * (n - 1) - q.guard) }); dressHero(k);
+}
+function cancelAttack(a, p, word) { a.done = a.skip = true; p.cancels++; G.boss.hurt = G.now; G.boss.say = { text: word, good: true, at: G.now, long: true }; }
+function useAbility(i) {
+  const p = G && G.P[i]; if (mode !== 'play' || !p || p.charge < 100 || G.now < 0) return;
+  const H = HEROES[p.hero], w_ = power(p.lvl), b = G.boss && G.boss.finT === null ? G.boss : null; p.charge = 0; p.cast = G.now;
+  for (const k of BAD) p.eff[k] = 0;
+  if (b) { const a = b.W.find(x => !x.done); if (a && a.told) cancelAttack(a, p, `${H.skill}! Attack cancelled`); else { p.ward++; b.say = { text: `${H.skill}! The next attack will be cancelled`, good: true, at: G.now, long: true }; } }
+  else p.ward = 1;
+  if (p.hero === 'nova') { give(p, 'shield'); p.shield = Math.round(3 * w_); }
+  if (p.hero === 'riff') { if (b) hurtBoss(b.max * .12 * w_); else p.score += 1500 * w_; }
+  if (p.hero === 'koa') { p.crowd = Math.min(100, p.crowd + 35 * w_); give(p, 'steady'); }
+  if (p.hero === 'dazzle') { give(p, 'double'); p.eff.double = G.now + 8 * w_; }
+  if (p.hero === 'scratch') { p.ward++; p.streak = Math.max(p.streak, p.lost); p.max = Math.max(p.max, p.streak); if (G.vs) give(G.P[1 - i], BAD[Math.floor(Math.random() * BAD.length)], 'Scratch'); }
+  p.note = b ? null : { text: H.skill + '!', good: true, at: G.now }; zap(); counts(p); abilityHud(p);
+}
+function zap() {
+  const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => { const o = ctx.createOscillator(), q = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; const a = t + i * .045; q.gain.setValueAtTime(.0001, a); q.gain.exponentialRampToValueAtTime(.12, a + .005); q.gain.exponentialRampToValueAtTime(.0001, a + .3); o.connect(q).connect(out); o.start(a); o.stop(a + .32); });
+}
+function abilityHud(p) {
+  for (const b of document.querySelectorAll(`[data-ab="${p.i}"]`)) { const full = p.charge >= 100; b.classList.toggle('full', full); b.firstElementChild.style.width = p.charge + '%'; b.lastElementChild.textContent = `${HEROES[p.hero].skill}${full ? (G.vs && p.i ? ': Enter' : ': Space') : ''}`; }
+}
+function drawHero(p, t, beat_) {
+  const q = comp[p.hero]; if (!q) return; layout(p);
+  const vs = G.vs, gap = geo.cx - geo.hw * 1.12, size = vs ? Math.min(h * .5, w * .27) : gap < 110 ? Math.min(w * .5, h * .46) : Math.min(h * .7, gap * 2.1), slim = !vs && gap < 110;
+  const x = vs ? w / 2 + (p.i ? 1 : -1) * size * .17 : slim ? size * .24 : gap * .46, up = t - p.cast < .7 ? Math.sin((t - p.cast) / .7 * Math.PI) * size * .05 : calm ? 0 : Math.abs(Math.sin(beat_ * Math.PI)) * size * .007;
+  const y = (vs ? h * .7 : slim ? h * .72 : h * .985) - size * .44 - up, sad = p.word && p.word.j === 4 && t - p.word.at < .5, squash = 1;
+  g.save(); g.translate(x, y);
+  if (p.charge >= 100 || t - p.cast < .7) { const R = size * .5, a = g.createRadialGradient(0, 0, 0, 0, 0, R); a.addColorStop(0, HEROES[p.hero].c); a.addColorStop(1, HEROES[p.hero].c + '00'); g.globalAlpha = t - p.cast < .7 ? .95 : calm ? .5 : .4 + .2 * Math.sin(t * 6); g.fillStyle = a; g.fillRect(-R, -R, 2 * R, 2 * R); g.globalAlpha = 1; }
+  g.rotate((sad ? .025 : calm ? 0 : Math.sin(beat_ * Math.PI) * .008) * (p.i ? -1 : 1)); g.scale(p.i ? -1 : 1, squash); g.drawImage(q.c, -size / 2, -size / 2, size, size); g.restore();
+}
+// Pay out XP, badges and gear after a song. Returns the HTML for the results screen.
+function reward(list) {
+  if (G.demo) return '';
+  const gear = newGear();
+  const out_ = list.map(r => {
+    const k = r.p.hero, H = save.heroes[k], was = level(H.xp), xp = r.failed ? 20 : Math.round(r.acc * XP_DIFF[r.p.diff] * (r.boss ? 1.5 : 1) * (1 + perks(k).xp)); H.xp += xp;
+    const now = level(H.xp), got = Object.keys(BADGES).filter(b => !H.badges[b] && BADGES[b].ok(r)); got.forEach(b => H.badges[b] = 1);
+    return `<div class="pay"><canvas width="160" height="160" data-face="${k}"></canvas><div><b>${HEROES[k].name}: +${xp} XP</b><span>${now > was ? `Level up! Now level ${now}${now === 5 || now === 10 ? `, and ${HEROES[k].skill} is stronger` : ''}` : `Level ${now}`}</span>${got.length ? `<span>New badge${got.length > 1 ? 's' : ''}: ${got.map(b => badgeName(b)).join(', ')}</span>` : ''}</div></div>`;
+  }).join('');
+  store();
+  return out_ + (gear.length ? `<div class="pay new">${gear.map(k => `<figure><img src="img/t_${k}.webp" alt=""><figcaption>${GEAR[k].name}</figcaption></figure>`).join('')}<div><b>New gear unlocked</b><button id="wear">Try it on</button></div></div>` : '');
+}
+function showReward(html) { $('reward').innerHTML = html; $('reward').hidden = !html; document.querySelectorAll('[data-face]').forEach(c => face(c, c.dataset.face)); if ($('wear')) $('wear').onclick = () => { stopSrc(); mode = 'menu'; openHeroes(); }; }
+
+// ---------- character screen
+let who = 1, tab = 'head';
+const mine = () => who === 2 ? save.hero2 : save.hero;
+const badgeName = b => BADGES[b].boss ? BOSS[BADGES[b].boss].name + ' beaten' : BADGES[b].name;
+function openHeroes() { paint(); show('heroes'); if (save.mode !== 'vs') who = 1; paintHeroes(); $('hdone').focus({ preventScroll: true }); $('heroes').scrollTop = 0; }
+function paintHeroes() {
+  const k = mine(), H = HEROES[k], S_ = save.heroes[k], n = level(S_.xp), lo = 60 * n * (n - 1), hi = 60 * n * (n + 1), q = perks(k), sum = Object.fromEntries(Object.entries(q).filter(x => x[1]));
+  $('whoseg').hidden = save.mode !== 'vs'; segs('whoseg', { 1: 'Player 1', 2: 'Player 2' }, String(who));
+  $('hpick').innerHTML = Object.entries(HEROES).map(([id, x]) => `<button data-h="${id}" aria-pressed="${id === k}" style="--c:${x.c}"><canvas width="200" height="200" data-face="${id}"></canvas>${x.name}</button>`).join('');
+  $('hname').textContent = H.name; $('hrole').textContent = `${H.role}, level ${n}`; $('hxp').firstElementChild.style.width = n >= 10 ? '100%' : (S_.xp - lo) / (hi - lo) * 100 + '%'; $('hxpt').textContent = n >= 10 ? `${S_.xp} XP, top level` : `${S_.xp - lo} of ${hi - lo} XP to level ${n + 1}`;
+  $('hskill').innerHTML = `<b>${H.skill}</b> ${H.does}. Charges half as fast again against ${BOSS[H.foe].name}.${n < 10 ? ` Gets stronger at level ${n < 5 ? 5 : 10}.` : ''}`; $('hperk').textContent = Object.keys(sum).length ? 'Gear: ' + perkText(sum) : 'Gear adds small bonuses.';
+  $('hstage').style.setProperty('--c', H.c); dressHero(k).then(c => { const v = $('hcv').getContext('2d'); v.clearRect(0, 0, 520, 690); v.drawImage(c, -90, -8); });
+  segs('htabs', { ...SLOTS, badges: `Badges ${Object.keys(S_.badges).length}/${Object.keys(BADGES).length}` }, tab);
+  $('hgrid').className = tab === 'badges' ? 'bd' : '';
+  $('hgrid').innerHTML = tab === 'badges'
+    ? Object.entries(BADGES).map(([id, b]) => `<div class="${S_.badges[id] ? 'got' : ''}"><span class="coin">${b.boss ? `<img src="img/${b.img}.webp" alt="">` : `<i>${b.mark}</i>`}</span><b>${badgeName(id)}</b><small>${S_.badges[id] ? 'Earned' : b.boss ? 'Beat this boss with ' + H.name : b.how}</small></div>`).join('')
+    : (tab === 'inst' ? '' : `<button data-g="" aria-pressed="${!S_.gear[tab]}"><span class="none"></span><b>None</b></button>`) + Object.entries(GEAR).filter(x => x[1].slot === tab).map(([id, x]) => { const own = save.owned.includes(id); return `<button data-g="${id}" aria-pressed="${S_.gear[tab] === id}" class="${own ? '' : 'lock'}" ${own ? '' : 'aria-disabled="true"'}><img src="img/t_${id}.webp" alt=""><b>${x.name}</b><small>${own ? perkText(x.perk) || 'Your first instrument' : x.how}</small></button>`; }).join('');
+  document.querySelectorAll('#heroes [data-face]').forEach(c => face(c, c.dataset.face));
+}
+function heroCards() {
+  const one = (k, i) => `<button data-who="${i}"><canvas width="140" height="140" data-face="${k}"></canvas><span><b>${HEROES[k].name}</b><small>${save.mode === 'vs' ? 'Player ' + i + ', l' : 'L'}evel ${level(save.heroes[k].xp)}</small></span>${save.mode === 'vs' ? '' : '<em>Change hero and gear</em>'}</button>`;
+  $('hcards').innerHTML = one(save.hero, 1) + (save.mode === 'vs' ? one(save.hero2, 2) : ''); document.querySelectorAll('#hcards [data-face]').forEach(c => face(c, c.dataset.face));
+}
+function bindHeroes() {
+  $('hcards').onclick = e => { const b = e.target.closest('button'); if (b) { who = +b.dataset.who; openHeroes(); } };
+  $('whoseg').onclick = e => { const b = e.target.closest('button'); if (b) { who = +b.dataset.v; paintHeroes(); } };
+  $('hpick').onclick = e => { const b = e.target.closest('button'); if (!b) return; save[who === 2 ? 'hero2' : 'hero'] = b.dataset.h; store(); paintHeroes(); $('hpick').querySelector('[aria-pressed=true]').focus(); };
+  $('htabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.v; paintHeroes(); $('htabs').querySelector('[aria-pressed=true]').focus(); } };
+  $('hgrid').onclick = e => { const b = e.target.closest('button'); if (!b || b.classList.contains('lock')) return; const q = save.heroes[mine()].gear; if (b.dataset.g) q[tab] = b.dataset.g; else delete q[tab]; store(); paintHeroes(); $('hgrid').querySelector('[aria-pressed=true]').focus(); };
+  $('hdone').onclick = toMenu; document.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { useAbility(+b.dataset.ab); b.blur(); });
+  newGear(); store(); for (const k in HEROES) dressHero(k);
+}
