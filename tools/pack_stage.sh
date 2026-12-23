@@ -1,0 +1,12 @@
+#!/bin/sh
+# Convert the stage, notes, covers and badge renders in build/ into the game's img folder.
+cd "$(dirname "$0")/build" || exit 1
+webp() { ffmpeg -y -loglevel error -i "$1" -c:v libwebp -quality 88 "../../img/$2.webp"; }
+for f in n_*.png; do k=${f#n_}; k=${k%.png}
+  if [ "$k" = logo ]; then convert "$f" -trim +repage -resize 1300x logo_trim.png; webp logo_trim.png logo; else webp "$f" "$k"; fi
+done
+for k in base beam wall spot; do [ -f r_$k.png ] && convert r_$k.png -quality 88 ../../img/$k.jpg; done
+[ -f r_crowd.png ] && webp r_crowd.png crowd
+for k in island pop electro rock hip; do [ -f a_$k.png ] && webp a_$k.png cover_$k; done
+[ -f h_coin.png ] && webp h_coin.png h_coin
+exit 0

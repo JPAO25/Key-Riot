@@ -60,9 +60,31 @@ const layer = {}, comp = {};
 const load = k => layer[k] || (layer[k] = new Promise(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = `img/h_${k}.webp`; }));
 const stackOf = k => { const q = save.heroes[k].gear; return [q.back, q.head || 'bare', q.face, q.inst].filter(Boolean).map(x => k + '_' + x); };
 async function dressHero(k) {
-  const id = stackOf(k).join(); if (comp[k] && comp[k].id === id) return comp[k].c;
-  const ims = await Promise.all(stackOf(k).map(load)), c = document.createElement('canvas'); c.width = c.height = 700; const q = c.getContext('2d'); ims.forEach(i => i && q.drawImage(i, 0, 0));
-  if (stackOf(k).join() === id) comp[k] = { id, c }; return c;
+  const ids = stackOf(k), id = ids.join(); if (comp[k] && comp[k].id === id) return comp[k].c;
+  const inst_ = save.heroes[k].gear.inst || 'i_start', [ims, hands] = await Promise.all([Promise.all(ids.map(load)), load(k + '_play_' + inst_)]);
+  const make = () => { const c = document.createElement('canvas'); c.width = c.height = 700; return c; }, c = make(), back = save.heroes[k].gear.back ? ims[0] : null, front = make(), f = front.getContext('2d'), q = c.getContext('2d');
+  ims.forEach(i => i && q.drawImage(i, 0, 0)); ims.slice(back ? 1 : 0).forEach(i => i && f.drawImage(i, 0, 0));
+  if (hands) for (const [x0, y0, x1, y1] of PLAY[k]) f.clearRect(x0, y0, x1 - x0, y1 - y0);       // the arms are drawn fresh for every pose
+  if (stackOf(k).join() === id) comp[k] = { id, c, back, front, hands, live: make(), pose: '' }; return c;
+}
+// One picture of the hero in a given pose: strum 0-4 for the picking arm, fret 0-3 for the hand on the neck.
+function posed(k, strum, fret) {
+  const q = comp[k]; if (!q.hands) return q.c; const id = strum + ':' + fret; if (q.pose === id) return q.live; q.pose = id;
+  const v = q.live.getContext('2d'), [R, L] = PLAY[k], rw = R[2] - R[0], rh = R[3] - R[1], lw = L[2] - L[0], lh = L[3] - L[1];
+  v.clearRect(0, 0, 700, 700); if (q.back) v.drawImage(q.back, 0, 0); v.drawImage(q.front, 0, 0);
+  v.drawImage(q.hands, strum * rw, 0, rw, rh, R[0], R[1], rw, rh); v.drawImage(q.hands, fret * lw, rh, lw, lh, L[0], L[1], lw, lh); return q.live;
+}
+const PLAY = { nova: [[248, 284, 372, 391], [414, 290, 505, 377]], riff: [[245, 231, 376, 369], [422, 243, 522, 323]], koa: [[241, 240, 384, 375], [418, 255, 519, 332]], dazzle: [[248, 259, 370, 369], [418, 263, 515, 350]], scratch: [[224, 215, 396, 376], [419, 229, 537, 331]] };                                            // where the moving arms sit in each hero's picture
+// Every note is one stroke, down then up. A miss is a short, cut-off stroke.
+function stroke(p, lane, miss) { p.dir = -(p.dir || 1); p.str = { at: G.now, dir: p.dir, from: p.arm === undefined ? 2 : p.arm, miss }; if (!miss) p.fret = lane; }
+function armPose(p, t) {
+  const s = p.str; let a = 2;
+  if (s && t >= s.at) {
+    const d = t - s.at, ease = x => 1 - (1 - Math.min(1, x)) ** 2;
+    if (s.miss) a = d < .05 ? 2 + s.dir * ease(d / .05) : d < .16 ? 2 + s.dir * (1 - ease((d - .05) / .11)) : 2;
+    else { const end = s.dir > 0 ? 4 : 0; a = d < .085 ? s.from + (end - s.from) * ease(d / .085) : d < .32 ? end : end + (2 - end) * ease((d - .32) / .35); }
+  }
+  p.arm = a; return Math.max(0, Math.min(4, Math.round(a)));
 }
 const HEAD = { nova: [354, 196], riff: [356, 135], koa: [356, 148], dazzle: [353, 159], scratch: [355, 123] };                                            // where each face sits in its picture
 function face(cv_, k) { dressHero(k).then(c => { const q = cv_.getContext('2d'); q.clearRect(0, 0, cv_.width, cv_.height); const [x, y] = HEAD[k], R = 92; q.drawImage(c, x - R, y - R * 1.02, R * 2, R * 2, 0, 0, cv_.width, cv_.height); }); }
@@ -92,14 +114,13 @@ function zap() {
 function abilityHud(p) {
   for (const b of document.querySelectorAll(`[data-ab="${p.i}"]`)) { const full = p.charge >= 100; b.classList.toggle('full', full); b.firstElementChild.style.width = p.charge + '%'; b.lastElementChild.textContent = `${HEROES[p.hero].skill}${full ? (G.vs && p.i ? ': Enter' : ': Space') : ''}`; }
 }
-function drawHero(p, t, beat_) {
+function drawHero(p, t) {
   const q = comp[p.hero]; if (!q) return; layout(p);
-  const vs = G.vs, gap = geo.cx - geo.hw * 1.12, size = vs ? Math.min(h * .5, w * .27) : gap < 110 ? Math.min(w * .5, h * .46) : Math.min(h * .7, gap * 2.1), slim = !vs && gap < 110;
-  const x = vs ? w / 2 + (p.i ? 1 : -1) * size * .17 : slim ? size * .24 : gap * .46, up = t - p.cast < .7 ? Math.sin((t - p.cast) / .7 * Math.PI) * size * .05 : calm ? 0 : Math.abs(Math.sin(beat_ * Math.PI)) * size * .007;
-  const y = (vs ? h * .7 : slim ? h * .72 : h * .985) - size * .44 - up, sad = p.word && p.word.j === 4 && t - p.word.at < .5, squash = 1;
-  g.save(); g.translate(x, y);
-  if (p.charge >= 100 || t - p.cast < .7) { const R = size * .5, a = g.createRadialGradient(0, 0, 0, 0, 0, R); a.addColorStop(0, HEROES[p.hero].c); a.addColorStop(1, HEROES[p.hero].c + '00'); g.globalAlpha = t - p.cast < .7 ? .95 : calm ? .5 : .4 + .2 * Math.sin(t * 6); g.fillStyle = a; g.fillRect(-R, -R, 2 * R, 2 * R); g.globalAlpha = 1; }
-  g.rotate((sad ? .025 : calm ? 0 : Math.sin(beat_ * Math.PI) * .008) * (p.i ? -1 : 1)); g.scale(p.i ? -1 : 1, squash); g.drawImage(q.c, -size / 2, -size / 2, size, size); g.restore();
+  const vs = G.vs, gap = geo.cx - geo.hw * 1.12, slim = !vs && gap < 110, size = vs ? Math.min(h * .5, w * .27) : slim ? Math.min(w * .5, h * .46) : Math.min(h * .7, gap * 2.1);
+  const x = vs ? w / 2 + (p.i ? 1 : -1) * size * .17 : slim ? size * .24 : gap * .46, y = (vs ? h * .7 : slim ? h * .72 : h * .985) - size * .44, lit = t - p.cast < .7;
+  g.save(); g.translate(x, y);                                     // the hero stands still: only the arms move
+  if (p.charge >= 100 || lit) { const R = size * .5, a = g.createRadialGradient(0, 0, 0, 0, 0, R); a.addColorStop(0, HEROES[p.hero].c); a.addColorStop(1, HEROES[p.hero].c + '00'); g.globalAlpha = lit ? .95 : calm ? .5 : .4 + .2 * Math.sin(t * 6); g.fillStyle = a; g.fillRect(-R, -R, 2 * R, 2 * R); g.globalAlpha = 1; }
+  if (p.i) g.scale(-1, 1); g.drawImage(posed(p.hero, armPose(p, t), p.fret === undefined ? 1 : p.fret), -size / 2, -size / 2, size, size); g.restore();
 }
 // Pay out XP, badges and gear after a song. Returns the HTML for the results screen.
 function reward(list) {

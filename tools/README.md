@@ -1,0 +1,61 @@
+# How Key Riot's music and art are made
+
+Everything in `audio/`, `img/` and `songs.json` comes out of these scripts. You don't need them to play or change the game's code, only to regenerate or extend its songs and pictures.
+
+## Setup
+
+You need Python 3.13 (for the matching `bpy` build), `ffmpeg` and ImageMagick (`convert`). Then, from this folder:
+
+```sh
+pip install -r requirements.txt
+mkdir -p build
+python3 -c "from fontTools.ttLib import TTFont; f=TTFont('../dela.woff2'); f.flavor=None; f.save('build/dela.ttf')"
+
+# Human base mesh, face shapes and skeleton (CC0). Only the data files are read; the add-on is never run.
+git clone --depth 1 https://github.com/makehumancommunity/mpfb2
+
+# Voice model, needed only for the sung track, "Hold the Light"
+curl -L -o build/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
+curl -L -o build/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+```
+
+Work files go in `build/`, which git ignores.
+
+## Songs
+
+```sh
+python3 music.py        # Midnight Arcade, Voltage Riot, Rooftop Rain
+python3 songs2.py       # Hold the Light, Sunday Strut, Night Courier, Marble Floors, Iron Overture
+python3 songs4.py       # the four Hawaiian reggae songs, Glitter Bomb, Solar Drift, Thunder Alley, Corner Store
+python3 build_songs.py  # merge the charts into ../songs.json, in album order
+python3 check_sync.py   # measure how closely the finished audio matches the charts
+```
+
+`songs2.py` and `songs4.py` also take names, such as `python3 songs4.py corner solar`. Set `CHARTS=1` to skip writing audio.
+
+- `music.py` holds the synthesizers, drums, mixing and the code that turns a score into five difficulty charts.
+- `songs3.py` is a library of island instruments used by `songs4.py`. The first versions of three reggae songs are still in it, unused.
+- `sing.py` turns spoken syllables into sung notes.
+
+Each song is written once, as a score. The audio and the note charts both come from it, which is why they line up. Rebuilding gives the same charts; a few tracks differ very slightly in their drum noise.
+
+## Pictures
+
+```sh
+python3 stage.py .8334 18 all   # stage, light layers and crowd
+python3 logo.py && python3 notes.py && python3 badge.py
+python3 album.py pop 800 56     # covers: island, pop, electro, rock, hip
+./pack_stage.sh                 # convert all of the above into ../img
+
+python3 cast.py nova            # a hero with every item: nova, riff, koa, dazzle, scratch
+python3 cast.py nova anim       # the same hero's strumming and fretting poses
+python3 villain.py woof a       # a boss: woof, kraken, tick, disco, static; a = calm, b = attacking
+python3 pack.py                 # build the hero, gear and boss images in ../img
+```
+
+Rendering is on the CPU. On two cores, a hero takes about 10 minutes, plus 5 for the playing poses. For a quick look, try `python3 cast.py riff test g_cap f_star i_start b_wings`, with `-` for any slot you want empty.
+
+- `human.py` loads the base mesh, shapes it, and poses its skeleton.
+- `hero3d.py` has skin, hair and eye materials; `perf.py` adds hair, beards and simulated clothing.
+- `cast.py` defines the five heroes, their outfits and all the gear. `villain.py` does the same for the bosses.
+- `shapes.py` has helpers for the badge.

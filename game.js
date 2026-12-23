@@ -167,7 +167,7 @@ function outro() {                                                // let the fin
   const o = ctx.createOscillator(), q = ctx.createGain(); o.frequency.setValueAtTime(120, at); o.frequency.exponentialRampToValueAtTime(38, at + .25); q.gain.setValueAtTime(.0001, at); q.gain.exponentialRampToValueAtTime(.6, at + .004); q.gain.exponentialRampToValueAtTime(.0001, at + 1.1); o.connect(q).connect(out); o.start(at); o.stop(at + 1.2); G.src.push(o);
 }
 function judge(p, note, j, dt) {
-  note.j = j; note.dt = dt; const J = JUDGE[j]; p.n[j]++; p.sum += J.acc;
+  note.j = j; note.dt = dt; const J = JUDGE[j]; stroke(p, note.lane, j === 4); p.n[j]++; p.sum += J.acc;
   const saved = j === 4 && has(p, 'shield') && p.shield > 0;
   if (saved) { p.shield--; if (!p.shield) p.eff.shield = 0; }
   else p.crowd = Math.max(0, Math.min(100, p.crowd + (J.crowd < 0 ? J.crowd * p.D.hurt * p.guard : J.crowd * (G.boss ? .35 : 1))));
@@ -198,7 +198,7 @@ function press(i, lane, ms) {
   if (!n) {
     const trap = p.traps.find(x => !x.hit && x.lane === lane && Math.abs(x.t - t) < .14);
     if (trap) { trap.hit = true; p.sprung++; p.streak = 0; give(p, trap.curse, 'Trap'); thunk(); }
-    else if (t > -1) { p.stray++; if (p.diff !== 'easy') p.streak = 0; thunk(); }
+    else if (t > -1) { p.stray++; stroke(p, lane, true); if (p.diff !== 'easy') p.streak = 0; thunk(); }
     counts(p); return;
   }
   const dt = t - n.t; judge(p, n, JUDGE.findIndex(J => Math.abs(dt) <= J.win * k), dt);
@@ -305,7 +305,7 @@ function draw(t, ms) {
   const beat = t / G.beat, p = calm ? .4 : Math.exp(-(beat - Math.floor(beat)) * 3.5);
   stage(beat, .45 + Math.max(...G.P.map(q => q.crowd)) / 100 * .6);
   if (G.boss) drawBoss(t, beat);
-  for (const q of G.P) drawHero(q, t, beat);
+  for (const q of G.P) drawHero(q, t);
   for (const q of G.P) road(q, t, ms, beat, p);
   overlay(t);
 }
@@ -440,7 +440,7 @@ async function begin(demo) {
   runFrom(-4 * G.beat - .4); G.lastFrame = -9;
 }
 function pause() { if (mode !== 'play') return; mode = 'paused'; G.at = G.now; for (const p of G.P) { p.down = [0, 0, 0, 0]; for (const n of p.notes) if (n.on) { n.on = false; n.drop = G.now; } } stopSrc(); show('paused'); $('resume').focus(); }
-function resume() { if (mode !== 'paused') return; audio(); const p = Math.max(G.at - 2, -4 * G.beat - .4); show(null); document.activeElement?.blur(); G.lastFrame = 99; mode = 'play'; runFrom(p); for (const q of G.P) { q.word = null; q.fx = []; } }
+function resume() { if (mode !== 'paused') return; audio(); const p = Math.max(G.at - 2, -4 * G.beat - .4); show(null); document.activeElement?.blur(); G.lastFrame = 99; mode = 'play'; runFrom(p); for (const q of G.P) { q.word = null; q.fx = []; q.str = null; } }
 function toMenu() { menuTicket++; stopSrc(); mode = 'menu'; paint(); show('menu'); $('start').focus(); }
 function finish(failed) {
   mode = 'res'; stopSrc(); if (G.vs) return versus(); $('vres').hidden = true; $('sres').hidden = false; const p = G.P[0], B = G.boss, a = accuracy(p), sc = total(p), gr = failed ? 'F' : a >= 95 ? 'S' : a >= 88 ? 'A' : a >= 78 ? 'B' : a >= 65 ? 'C' : 'D';
@@ -494,8 +494,8 @@ const segs = (id, o, cur) => $(id).innerHTML = Object.entries(o).map(([k, v]) =>
 const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.name]));
 function paint() {
   const A = album === null ? null : GENRES[album], cover = q => `img/cover_${q.art}.webp`;
-  if (!A) $('songs').innerHTML = '<div class="wall">' + GENRES.map((q, i) => `<button data-a="${i}" class="${q.songs.includes(save.song) ? 'cur' : ''}"><img src="${cover(q)}" alt="" width="720" height="720"><span><b>${q.name}</b><small>${q.songs.length} songs</small></span></button>`).join('') + '</div>';
-  else $('songs').innerHTML = `<div class="album"><img src="${cover(A)}" alt="" width="720" height="720"><div><button data-back>← All albums</button><h2>${A.name}</h2><p>${A.songs.length} songs</p></div></div><div class="set" style="--c:${A.c}" role="group" aria-label="Setlist">` + A.songs.map((k, i) => {
+  if (!A) $('songs').innerHTML = '<div class="wall">' + GENRES.map((q, i) => `<button data-a="${i}" class="${q.songs.includes(save.song) ? 'cur' : ''}"><img src="${cover(q)}" alt="" width="800" height="800"><span><b>${q.name}</b><small>${q.songs.length} songs</small></span></button>`).join('') + '</div>';
+  else $('songs').innerHTML = `<div class="album"><img src="${cover(A)}" alt="" width="800" height="800"><div><button data-back>← All albums</button><h2>${A.name}</h2><p>${A.songs.length} songs</p></div></div><div class="set" style="--c:${A.c}" role="group" aria-label="Setlist">` + A.songs.map((k, i) => {
     const s = songs.find(q => q.key === k); if (!s) return '';
     const b = save.best[k + '-' + save.diff + (save.mode === 'boss' ? '-' + save.boss : '') + (save.fx ? '-fx' : '')], sec = Math.round(s.length);
     return `<button data-s="${k}" aria-pressed="${k === save.song}"><i>${i + 1}</i><span><b>${s.title}</b><small>${/vocals/.test(s.style) ? 'With vocals, ' : ''}${s.charts[save.diff].length} notes${b && save.mode !== 'vs' ? `, best ${b.grade} ${b.score.toLocaleString()}` : ''}</small></span><em>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</em></button>`;
@@ -518,7 +518,7 @@ $('songs').onclick = e => {
 function openAlbum(i) { album = i; pick(GENRES[i].songs.includes(save.song) ? save.song : GENRES[i].songs[0]); }
 function closeAlbum() { const i = album; album = null; paint(); $('songs').querySelector(`[data-a="${i}"]`).focus(); }
 function pick(k) { save.song = k; store(); dress(k); paint(); $('songs').querySelector('[aria-pressed=true]')?.focus(); }
-const sp = d => { save.speed = Math.max(.6, Math.min(2, +(save.speed + d).toFixed(1))); store(); paint(); };
+const sp = d => { save.speed = Math.max(.6, Math.min(3, +(save.speed + d).toFixed(1))); store(); paint(); };
 $('sp-').onclick = () => sp(-.1); $('sp+').onclick = () => sp(.1); $('of-').onclick = () => setOff(save.offset - 5); $('of+').onclick = () => setOff(save.offset + 5);
 for (const k of ['fail', 'fx', 'turbo']) $(k).onclick = () => { save[k] = !save[k]; store(); paint(); };
 $('set').onclick = () => { show('setup'); $('sdone').focus(); }; $('sdone').onclick = toMenu;

@@ -47,6 +47,7 @@ Progress is saved in the browser's local storage.
 | `songs.json` | Song details, note charts and lyrics |
 | `audio/` | Two MP3 stems per song: `-back` and `-lead` (the lead ducks when you miss) |
 | `img/` | Stage, notes, heroes, bosses and covers, rendered in Blender |
+| `tools/` | The Python scripts that make the songs, charts and Blender art; see [tools/README.md](tools/README.md) |
 
 Each chart entry in `songs.json` is `[seconds, lane, hold length]`. Every MP3 opens with a short marker spike 0.4 s before beat one, which the game uses to measure and cancel the browser's MP3 padding.
 

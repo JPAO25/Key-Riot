@@ -1,0 +1,8 @@
+numpy
+scipy
+Pillow
+fonttools
+brotli
+bpy
+kokoro-onnx
+pyworld

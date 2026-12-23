@@ -66,7 +66,7 @@ dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right;font-variant-n
 .wall button{grid-column:span 2;position:relative;padding:0;border:0;border-radius:10px;overflow:hidden;aspect-ratio:1;text-align:left;transition:transform .18s}
 .wall button:nth-child(-n+2){grid-column:span 3}
 .wall button:hover{transform:translateY(-4px) rotate(-.6deg)}.wall button.cur{box-shadow:0 0 0 3px var(--gold)}
-.wall img{display:block;width:100%;height:100%;object-fit:cover}
+.wall img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .wall span{position:absolute;inset:auto 0 0;padding:34px 12px 9px;background:linear-gradient(#0a061000,#0a0610e6 62%)}
 .wall b,.set b{display:block;font:400 19px/1.1 "Dela Gothic One",Barlow,sans-serif}.wall button:nth-child(n+3) b{font-size:16px}
 .wall small,.set small{font-size:14px;font-weight:600}
@@ -113,7 +113,7 @@ dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right;font-variant-n
   <h2>Settings</h2>
   <div class="lab">Keys</div><div class="seg" id="pads" role="group" aria-label="Keys"></div>
   <div class="row"><span>Note speed</span><span class="step"><button id="sp-" aria-label="Slower">−</button><span class="v" id="spv"></span><button id="sp+" aria-label="Faster">+</button></span></div>
-  <div class="row"><span>3x note speed (the song stays the same)</span><button class="tog" id="turbo" aria-pressed="false">Off</button></div>
+  <div class="row"><span>Jump straight to 3x</span><button class="tog" id="turbo" aria-pressed="false">Off</button></div>
   <div class="row"><span>Sync offset</span><span class="step"><button id="of-" aria-label="Offset down">−</button><span class="v" id="ofv"></span><button id="of+" aria-label="Offset up">+</button></span></div>
   <div class="row"><span>Sound and notes out of step?</span><button id="cal">Calibrate</button></div>
   <div class="row"><span>In solo, a bored crowd ends the show</span><button class="tog" id="fail" aria-pressed="false">Off</button></div>
