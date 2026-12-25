@@ -84,6 +84,7 @@ dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right;font-variant-n
 .album h2{font-size:28px;margin:14px 0 4px}.album p{margin:0;color:var(--soft)}
 .set{display:grid;gap:8px;margin-top:16px}
 .set button{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;text-align:left;padding:11px 16px;min-height:62px}
+.set button{position:relative;overflow:hidden}.set .hear::after{content:"";position:absolute;left:0;bottom:0;height:6px;width:100%;background:#150a12;transform-origin:0 50%;animation:hear 5s linear var(--at,0ms) both}@keyframes hear{from{transform:scaleX(0)}}
 .set i,.set em{font:700 18px Barlow,sans-serif;color:var(--soft)}
 .set button[aria-pressed=true]{background:var(--c);border-color:var(--c);color:#150a12}.set button[aria-pressed=true] :is(i,em){color:inherit}
 .lab{margin:10px 0 5px;color:var(--soft);font-weight:600}.lab:first-child{margin-top:0}
@@ -91,7 +92,7 @@ dt{color:var(--soft)}dd{margin:0;font-weight:700;text-align:right;font-variant-n
 .seg button{padding:6px 2px;font-size:16px}
 .seg button[aria-pressed=true],.tog[aria-pressed=true]{background:var(--ink);color:#150a12;border-color:var(--ink)}
 #diffs button,#diffs2 button{font-size:15px;line-height:1.1}button:disabled{opacity:.4;cursor:default}#bosses button{font-size:14px;line-height:1.15;display:flex;flex-direction:column;justify-content:space-between;align-items:center}#bosses{grid-auto-flow:row;grid-template-columns:repeat(5,minmax(0,1fr))}#bosses button{padding:3px 2px 5px}#bosses img{display:block;width:100%;max-width:84px;height:auto;margin:0 auto 2px}
-#totour{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;text-align:left;padding:12px 18px;margin-bottom:16px;background:#1a0f24 center 62%/cover;border-color:var(--gold)}#totour b{display:block;font:400 24px/1.15 "Dela Gothic One",Barlow,sans-serif}#totour small{font-size:16px;font-weight:600}#totour em{font-style:normal;background:var(--gold);color:#1d1005;border-radius:8px;padding:8px 18px;white-space:nowrap}
+#totour{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;text-align:left;padding:12px 18px;margin-bottom:16px;background:#1a0f24 center 62%/cover;border-color:var(--gold)}#totour b{display:block;font:400 24px/1.15 "Dela Gothic One",Barlow,sans-serif}#totour small{font-size:16px;font-weight:600}#totour em{flex:none;font-style:normal;background:var(--gold);color:#1d1005;border-radius:8px;padding:8px 18px;white-space:nowrap}
 #tip{margin:10px 0 0;color:var(--soft);font-size:15px;line-height:1.35}#tip:empty{display:none}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .row span.v{display:inline-block;min-width:66px;text-align:center;font-weight:700}

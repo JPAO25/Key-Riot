@@ -51,6 +51,33 @@ async function loadSong(key) {
   buffers = { [key]: dec.map(align) };          // keep one song in memory
   return buffers[key];
 }
+// ---------- samples: a click on a song plays its best 5 seconds. teasers.json says which bytes of the two MP3s to fetch.
+let TEASE = {}, tease = null, teaseNo = 0;
+const teased = {}, TEASE_SEC = 5;
+async function getSlice(url, from, len, signal) {
+  const r = await fetch(url, { headers: { Range: `bytes=${from}-${from + len - 1}` }, signal }); if (!r.ok) throw new Error(url);
+  if (r.status === 206 || !r.body) { const b = await r.arrayBuffer(); return r.status === 206 ? b : b.slice(from, from + len); }
+  const rd = r.body.getReader(), u = new Uint8Array(len); let at = 0;            // no partial downloads here: read as far as needed, then hang up
+  while (at < from + len) { const { done, value } = await rd.read(); if (done) break; const a = Math.max(0, from - at), b = Math.min(value.length, from + len - at); if (b > a) u.set(value.subarray(a, b), at + a - from); at += value.length; }
+  rd.cancel().catch(() => {}); return u.buffer;
+}
+function stopTease() {
+  teaseNo++; const T = tease; tease = null; if (!T) return; T.stop.abort(); document.querySelector('.set .hear')?.classList.remove('hear');
+  if (T.gain) { T.gain.gain.cancelScheduledValues(0); T.gain.gain.setTargetAtTime(0, ctx.currentTime, .025); for (const n of T.src) n.stop(ctx.currentTime + .15); }
+}
+async function playTease(key) {
+  const again = tease && tease.key === key; stopTease(); if (again || !TEASE[key]) return;      // a second click stops it
+  audio(); const no = teaseNo, T = tease = { key, stop: new AbortController(), src: [] }, q = TEASE[key];
+  try {
+    const pair = teased[key] || await Promise.all([['back', q[0], q[1]], ['lead', q[2], q[3]]].map(async ([p, a, n]) => { const b = await getSlice(`audio/${key}-${p}.mp3`, a, n, T.stop.signal); return new Promise((ok, no_) => ctx.decodeAudioData(b, ok, no_)); }));
+    teased[key] = pair; await ctx.resume(); if (no !== teaseNo) return;
+    const t = ctx.currentTime + .03, end = t + TEASE_SEC, v = T.gain = ctx.createGain(); v.connect(out);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + .04); v.gain.setValueAtTime(1, end - .7); v.gain.linearRampToValueAtTime(0, end);
+    for (const b of pair) { const n = ctx.createBufferSource(); n.buffer = b; n.connect(v); n.start(t, .078); n.stop(end); T.src.push(n); }      // skip the three run-up frames
+    T.from = performance.now(); $('songs').querySelector(`[data-s="${key}"]`)?.classList.add('hear');
+    T.src[0].onended = () => { if (tease === T) stopTease(); };
+  } catch (e) { if (tease === T) { tease = null; if (e.name !== 'AbortError') console.error(e); } }
+}
 function tick(at, hi) {
   const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hi ? 1760 : 1175; o.type = 'triangle';
   g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.5, at + .002); g.gain.exponentialRampToValueAtTime(.0001, at + .07);
@@ -448,7 +475,7 @@ function frame(ms) {
 
 // ---------- screens
 const SCR = ['menu', 'tour', 'load', 'paused', 'calib', 'res', 'setup', 'heroes'];
-function show(id) { SCR.forEach(s => $(s).hidden = s !== id); $('hud').hidden = !(id === null || id === 'paused'); }
+function show(id) { if (id !== 'menu') stopTease(); SCR.forEach(s => $(s).hidden = s !== id); $('hud').hidden = !(id === null || id === 'paused'); }
 let menuTicket = 0;
 async function begin(demo) {
   audio(); const mine = ++menuTicket; mode = 'load'; show('load');
@@ -519,13 +546,14 @@ const names = o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.na
 function paint() {
   const A = album === null ? null : GENRES[album], cover = q => `img/cover_${q.art}.webp`;
   if (!A) $('songs').innerHTML = '<div class="wall">' + GENRES.map((q, i) => `<button data-a="${i}" class="${q.songs.includes(save.song) ? 'cur' : ''}"><img src="${cover(q)}" alt="" width="800" height="800"><span><b>${q.name}</b><small>${q.songs.length} songs</small></span></button>`).join('') + '</div>';
-  else $('songs').innerHTML = `<div class="album"><img src="${cover(A)}" alt="" width="800" height="800"><div><button data-back>← All albums</button><h2>${A.name}</h2><p>${A.songs.length} songs</p></div></div><div class="set" style="--c:${A.c}" role="group" aria-label="Setlist">` + A.songs.map((k, i) => {
+  else $('songs').innerHTML = `<div class="album"><img src="${cover(A)}" alt="" width="800" height="800"><div><button data-back>← All albums</button><h2>${A.name}</h2><p>${A.songs.length} songs. Tap one to hear it.</p></div></div><div class="set" style="--c:${A.c}" role="group" aria-label="Setlist">` + A.songs.map((k, i) => {
     const s = songs.find(q => q.key === k); if (!s) return '';
     const b = save.best[bestId(k)], sec = Math.round(s.length);
     return `<button data-s="${k}" aria-pressed="${k === save.song}"><i>${i + 1}</i><span><b>${s.title}</b><small>${/vocals/.test(s.style) ? 'With vocals, ' : ''}${dueling() ? DUELS[k].r.length + ' rounds' : s.charts[save.diff].length + ' notes'}${b && save.mode !== 'vs' ? `, best ${b.grade} ${b.score.toLocaleString()}` : ''}</small></span><em>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</em></button>`;
   }).join('') + '</div>';
   $('start').textContent = 'Play ' + song().title;
   const l = legNow(), F = frontier(l), n = allStars(); $('totour').style.backgroundImage = `linear-gradient(90deg,#1a0f24f2 30%,#1a0f2466),url(img/v_${TOUR[F].id}_base.jpg)`; $('totour').innerHTML = `<span><b>World Tour</b><small>${n ? (beaten(TOUR.length - 1, l) ? 'All three tours complete' : `${LEGS[l].name}, stop ${F + 1} of ${TOUR.length}: ${TOUR[F].city}`) + `, ${n} of ${maxStars} stars` : `Story mode: 3 tours, 10 cities, ${songs.length} songs, 10 bosses`}</small></span><em>${n ? 'Continue' : 'Start the tour'}</em>`;
+  if (tease && tease.from) { const b = $('songs').querySelector(`[data-s="${tease.key}"]`); if (b) { b.classList.add('hear'); b.style.setProperty('--at', (tease.from - performance.now()) + 'ms'); } }
   heroCards(); segs('modes', { solo: 'Solo', boss: 'Boss', duel: 'Duel', vs: '2 players' }, save.mode); segs('diffs', names(DIFF), save.diff); segs('diffs2', names(DIFF), save.diff2); segs('pads', { wasd: 'Arrows + WASD', dfjk: 'Arrows + DFJK' }, save.pad);
   $('dl').textContent = save.mode === 'vs' ? `Player 1 (${PADS[save.pad].name})` : 'Difficulty'; $('p2').hidden = save.mode !== 'vs'; $('bossrow').hidden = !facing(); $('fxrow').hidden = dueling();
   $('bosses').innerHTML = Object.entries(BOSS).map(([k, b]) => `<button data-v="${k}" aria-pressed="${k === save.boss}"><img src="img/${k}_a.webp" alt="" width="640" height="480">${b.name}</button>`).join('');
@@ -538,11 +566,11 @@ const seg = (id, key) => $(id).onclick = e => { const b = e.target.closest('butt
 seg('modes', 'mode'); seg('diffs', 'diff'); seg('diffs2', 'diff2'); seg('pads', 'pad'); seg('bosses', 'boss');
 $('songs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.a) openAlbum(+b.dataset.a); else if ('back' in b.dataset) closeAlbum(); else pick(b.dataset.s);
+  if (b.dataset.a) openAlbum(+b.dataset.a); else if ('back' in b.dataset) closeAlbum(); else { pick(b.dataset.s); playTease(b.dataset.s); }
 };
 function openAlbum(i) { album = i; pick(GENRES[i].songs.includes(save.song) ? save.song : GENRES[i].songs[0]); }
-function closeAlbum() { const i = album; album = null; paint(); $('songs').querySelector(`[data-a="${i}"]`).focus(); }
-function pick(k) { save.song = k; store(); dress(k); paint(); $('songs').querySelector('[aria-pressed=true]')?.focus(); }
+function closeAlbum() { stopTease(); const i = album; album = null; paint(); $('songs').querySelector(`[data-a="${i}"]`).focus(); }
+function pick(k) { if (tease && tease.key !== k) stopTease(); save.song = k; store(); dress(k); paint(); $('songs').querySelector('[aria-pressed=true]')?.focus(); }
 const sp = d => { save.speed = Math.max(.6, Math.min(3, +(save.speed + d).toFixed(1))); store(); paint(); };
 $('sp-').onclick = () => sp(-.1); $('sp+').onclick = () => sp(.1); $('of-').onclick = () => setOff(save.offset - 5); $('of+').onclick = () => setOff(save.offset + 5);
 for (const k of ['fail', 'fx', 'turbo']) $(k).onclick = () => { save[k] = !save[k]; store(); paint(); };
@@ -576,10 +604,10 @@ addEventListener('keyup', e => { const [who, l] = lane(e.code); if (l !== undefi
 const fingers = {};
 cv.addEventListener('pointerdown', e => { if (mode !== 'play' || skipIntro()) return; const i = G.vs && e.clientX > w / 2 ? 1 : 0; layout(G.P[i]); const l = Math.floor((e.clientX - geo.cx) / geo.lw + 2); if (l < 0 || l > 3) return; fingers[e.pointerId] = [i, l]; press(i, l, e.timeStamp); });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId in fingers) { release(...fingers[e.pointerId], e.timeStamp); delete fingers[e.pointerId]; } });
-addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); stopTease(); } });
 
 // ---------- start
 bindHeroes(); bindTour();
 document.fonts?.load('20px "Dela Gothic One"');
-Promise.all(['songs.json', 'duels.json'].map(f => fetch(f).then(r => r.json()))).then(async ([s, d]) => { DUELS = d; const rank = GENRES.flatMap(q => q.songs); songs = s.sort((a, b) => rank.indexOf(a.key) - rank.indexOf(b.key)); if (!song()) save.song = s[0].key; if (!DIFF[save.diff]) save.diff = 'easy'; if (!PADS[save.pad]) save.pad = 'wasd'; paint(); $('start').focus(); await art; dress(save.song); });
+Promise.all(['songs.json', 'duels.json', 'teasers.json'].map(f => fetch(f).then(r => r.json()))).then(async ([s, d, q]) => { DUELS = d; TEASE = q; const rank = GENRES.flatMap(q => q.songs); songs = s.sort((a, b) => rank.indexOf(a.key) - rank.indexOf(b.key)); if (!song()) save.song = s[0].key; if (!DIFF[save.diff]) save.diff = 'easy'; if (!PADS[save.pad]) save.pad = 'wasd'; paint(); $('start').focus(); await art; dress(save.song); });
 requestAnimationFrame(frame);

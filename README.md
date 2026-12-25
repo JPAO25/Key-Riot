@@ -29,6 +29,7 @@ In 2-player mode, Player 1 uses WASD or DFJK and Player 2 uses the arrows. If th
 ## What's in it
 
 - 76 original songs on ten genre albums, each about 1:30 to 2:10
+- Click a song in an album to hear its best 5 seconds
 - Easy, Medium, Hard, Very Hard, and a colour-only Expert
 - **World Tour**, a story mode: ten cities, each with its own stage, gigs and a boss, played as three tours that get harder. The Club Tour is for any difficulty. The Arena Tour brings new songs and tougher bosses, on Medium or higher. The Stadium Tour is ten face-offs on Hard or higher, with a song the boss picks. There are 258 stars to collect
 - Boss fights staged as a band face-off: your hero and band against the boss and theirs, with ten bosses and ten attacks
@@ -53,6 +54,7 @@ Progress is saved in the browser's local storage.
 | `game.js` | Audio clock, judging, scoring, drawing, input |
 | `songs.json` | Song details, note charts and lyrics |
 | `duels.json` | Four notes and a set of phrases for each song, made by `tools/duels.py` |
+| `teasers.json` | Which bytes of each song's MP3s hold its 5 second sample, made by `tools/teasers.py` |
 | `audio/` | Two MP3 stems per song: `-back` and `-lead` (the lead ducks when you miss) |
 | `img/` | Stage, notes, heroes, bosses and covers, rendered in Blender |
 | `tools/` | The Python scripts that make the songs, charts and Blender art; see [tools/README.md](tools/README.md) |

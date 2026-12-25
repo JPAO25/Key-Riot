@@ -31,6 +31,7 @@ python3 songs5.py  # the 30 World Tour songs: two more for each first album, and
 python3 songs6.py  # thirty more, three for each album
 python3 build_songs.py  # merge the charts into ../songs.json, in album order
 python3 duels.py        # write the duel phrases for every song to ../duels.json (or name the songs to redo)
+python3 teasers.py      # find each song's 5 second sample for the menu; redo it whenever an MP3 changes
 python3 check_sync.py   # measure how closely the finished audio matches the charts
 ```
 
