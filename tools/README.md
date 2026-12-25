@@ -12,11 +12,15 @@ mkdir -p build
 python3 -c "from fontTools.ttLib import TTFont; f=TTFont('../dela.woff2'); f.flavor=None; f.save('build/dela.ttf')"
 
 # Human base mesh, face shapes and skeleton (CC0). Only the data files are read; the add-on is never run.
-git clone --depth 1 https://github.com/makehumancommunity/mpfb2
+git clone https://github.com/makehumancommunity/mpfb2 && git -C mpfb2 checkout 30c159e4632ce72a6c0c6ec9650987cf432608cc
 
 # Voice model, needed only for the sung track, "Hold the Light"
 curl -L -o build/kokoro-v1.0.onnx https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx
 curl -L -o build/voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+sha256sum -c <<'SUMS'      # stop if either line does not say OK
+7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  build/kokoro-v1.0.onnx
+bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  build/voices-v1.0.bin
+SUMS
 ```
 
 Work files go in `build/`, which git ignores.
@@ -34,7 +38,7 @@ python3 build_songs.py  # merge the charts into ../songs.json, in album order
 python3 loudness.py     # store how much to turn each song up or down, so all play equally loud and none clips
 python3 duels.py        # write the duel phrases for every song to ../duels.json (or name the songs to redo)
 python3 teasers.py      # find each song's 5 second sample for the menu; redo it whenever an MP3 changes
-python3 pack_page.py    # optional: a smaller copy of the audio for a host with tight limits, in build/page
+for i in 0 1 2 3; do python3 pack_page.py $i 4 & done; wait; python3 pack_page.py   # optional: a smaller copy of the audio for a host with tight limits, in build/page (about 20 minutes)
 python3 check_sync.py   # measure how closely the finished audio matches the charts
 ```
 
@@ -78,4 +82,4 @@ Rendering is on the CPU. On two cores, a hero takes about 10 minutes, plus 5 for
 - `gear2.py` adds the World Tour gear, `gear3.py` the Festival Tour gear, and `venues.py` builds the ten stages.
 - `shapes.py` has helpers for the badge.
 
-Backing tracks are saved at 128k and lead tracks at 112k. Set `RATE` to use one bitrate for both. The playable page on claude.ai may hold 512 files and 256 MiB, which is less than the songs need, so it uses the copy made by `pack_page.py`: one file per song, at 96k and 80k. The game plays either kind.
+Backing tracks are saved at 128k and lead tracks at 112k. Set `RATE` to use one bitrate for both. The playable page on claude.ai may hold 512 files and 256 MiB, which is less than the songs need, so it uses the copy made by `pack_page.py`: one file per song, each squeezed by as much as it can take. The script encodes every stem in several ways, measures the noise each adds, and gives the most space to the songs that lose the most. The game plays either kind.

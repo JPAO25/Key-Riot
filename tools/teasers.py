@@ -6,7 +6,7 @@ the same MP3 frame, three frames early, because a decoder needs a moment of earl
 import json,os,subprocess
 from multiprocessing import Pool
 import numpy as np
-HERE=os.path.dirname(os.path.abspath(__file__))+'/';SEC=5;PRE=3;RATE=11025
+HERE=os.path.dirname(os.path.abspath(__file__))+'/';SEC=5;PRE=3;RATE=11025;AUDIO=HERE+'../audio/'
 BR=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0]
 def frames(b):
     """Byte offset of every audio frame in a 44.1 kHz MP3."""
