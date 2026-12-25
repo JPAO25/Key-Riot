@@ -13,6 +13,9 @@ const count = (i, a, d, acc = 0) => new Set(a.filter(x => (i === null || GENRES[
 const alb = (i, n) => a => count(i, a) >= n, foes = (a, d) => new Set(a.filter(x => x.boss && d.includes(x.diff)).map(x => x.boss));
 const beat = b => a => a.some(x => x.boss === b), on = (...d) => a => a.some(x => d.includes(x.diff));
 const ALL = GENRES.reduce((n, x) => n + x.songs.length, 0), STARGOAL = Math.round(maxStars * .08) * 10;      // these goals grow with the song list
+const FESTSONGS = TOUR.flatMap(s => [...s.fest.gigs, s.fest.song]);
+// How many World Tour face-offs, on every tour or on one of them, have earned at least this many stars.
+const bossTour = (n, id) => LEGS.reduce((a, L, l) => a + (id === undefined || L.id === id ? TOUR.filter((_, i) => starsOf(i, ONE, l) >= n).length : 0), 0);
 const GEAR = {
   g_cap: { slot: 'head', name: 'Black cap', how: 'Finish any song', ok: a => a.length > 0, perk: { xp: .05 } },
   g_phones: { slot: 'head', name: 'Headphones', how: 'Finish 5 different songs', ok: a => new Set(a.map(x => x.song)).size >= 5, perk: { charge: .06 } },
@@ -49,7 +52,18 @@ const GEAR = {
   i_gold: { slot: 'inst', name: 'Solid gold guitar', how: `Finish all ${ALL} songs on Hard or higher`, need: a => [count(null, a, HARD), ALL], perk: { dmg: .12, charge: .12, xp: .12 } },
   b_marigold: { slot: 'back', name: 'Marigold altar', how: 'Score 90% on every Latin song, on Very Hard or higher', need: a => [count(7, a, VERY, 90), GENRES[7].songs.length], perk: { guard: .15 } },
   b_flags: { slot: 'back', name: 'War banners', how: 'Beat all 10 bosses on Hard or higher', need: a => [foes(a, HARD).size, 10], perk: { dmg: .15 } },
-  b_phoenix: { slot: 'back', name: 'Phoenix wings', how: `Earn ${STARGOAL} stars on the World Tour`, need: () => [allStars(), STARGOAL], perk: { charge: .15, xp: .15, guard: .05 } } };
+  b_phoenix: { slot: 'back', name: 'Phoenix wings', how: `Earn ${STARGOAL} stars on the World Tour`, need: () => [allStars(), STARGOAL], perk: { charge: .15, xp: .15, guard: .05 } },
+  // Festival season. Harder still.
+  g_tophat: { slot: 'head', name: 'Ringmaster’s top hat', how: 'Earn 3 stars in 10 World Tour face-offs', need: () => [bossTour(3), 10], perk: { dmg: .10, xp: .10 } },
+  g_laurel: { slot: 'head', name: 'Golden laurels', how: 'Finish the Festival Tour', need: () => [bossTour(1, FESTIVAL), TOUR.length], perk: { charge: .10, dmg: .08, xp: .08 } },
+  g_crystal: { slot: 'head', name: 'Ice crystal crown', how: 'Earn an S grade on 15 songs on Expert', need: a => [new Set(a.filter(x => x.grade === 'S' && x.diff === 'expert').map(x => x.song)).size, 15], perk: { charge: .16, guard: .10 } },
+  f_goggles: { slot: 'face', name: 'Airship goggles', how: 'Beat Tick Tyrant on Very Hard or higher with 85% accuracy', ok: a => a.some(x => x.boss === 'tick' && VERY.includes(x.diff) && x.acc >= 85), perk: { charge: .08, guard: .06 } },
+  f_oni: { slot: 'face', name: 'Oni mask', how: 'Win a duel against all 10 bosses on Hard or higher', need: a => [foes(a.filter(x => x.call), HARD).size, 10], perk: { dmg: .14 } },
+  i_painted: { slot: 'inst', name: 'Marigold guitar', how: 'Score 90% on every Hawaiian reggae song, on Hard or higher', need: a => [count(0, a, HARD, 90), GENRES[0].songs.length], perk: { guard: .12, xp: .08 } },
+  i_clock: { slot: 'inst', name: 'Clockwork guitar', how: 'Beat all 10 bosses on Very Hard or higher', need: a => [foes(a, VERY).size, 10], perk: { charge: .14, guard: .06 } },
+  i_lava: { slot: 'inst', name: 'Lava guitar', how: 'Score 90% on every Rock and metal song, on Very Hard or higher', need: a => [count(3, a, VERY, 90), GENRES[3].songs.length], perk: { dmg: .22 } },
+  b_vinyl: { slot: 'back', name: 'Record collection', how: 'Win a duel on 25 different songs, on Hard or higher', need: a => [new Set(a.filter(x => x.call && HARD.includes(x.diff)).map(x => x.song)).size, 25], perk: { xp: .20, charge: .06 } },
+  b_moon: { slot: 'back', name: 'Paper moon', how: 'Finish all 30 festival songs on Very Hard or higher', need: a => [new Set(a.filter(x => VERY.includes(x.diff) && FESTSONGS.includes(x.song)).map(x => x.song)).size, FESTSONGS.length], perk: { guard: .12, dmg: .12 } } };
 for (const x of Object.values(GEAR)) if (x.need) x.ok = a => { const [n, of] = x.need(a); return n >= of; };
 const PERK = { charge: 'ability charge', dmg: 'boss damage', guard: 'less energy lost', xp: 'XP' };
 const BADGES = {
@@ -61,7 +75,8 @@ const BADGES = {
   cancel: { name: 'Not today', mark: '!', how: 'Cancel a boss attack with an ability', ok: r => r.p.cancels > 0 },
   foe: { name: 'Rival beaten', mark: '★', how: 'Beat this hero’s rival boss', ok: r => r.boss && !r.failed && HEROES[r.p.hero].foe === r.boss },
   tour: { name: 'World Tour', mark: '10', how: 'Beat The Maestro on the World Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run },
-  arena: { name: 'Arena headliner', mark: 'II', how: 'Finish the Arena Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && run.leg === 1 }, stadium: { name: 'Stadium legend', mark: 'III', how: 'Finish the Stadium Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && run.leg === 2 },
+  arena: { name: 'Arena headliner', mark: 'II', how: 'Finish the Arena Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && LEGS[run.leg].id === ARENA }, festival: { name: 'Festival headliner', mark: '♫', how: 'Finish the Festival Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && LEGS[run.leg].id === FESTIVAL },
+  stadium: { name: 'Stadium legend', mark: 'III', how: 'Finish the Stadium Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && LEGS[run.leg].id === STADIUM },
   ...Object.fromEntries(Object.keys(BOSS).map(b => ['b_' + b, { name: b, img: b + '_a', how: 'boss', boss: b, ok: r => r.boss === b && !r.failed }])) };
 const XP_DIFF = { easy: 1, medium: 1.3, hard: 1.6, vhard: 2, expert: 2.5 };
 
@@ -72,7 +87,7 @@ if ((save.v || 0) < 4) {                                         // the reggae s
 }
 save.heroes = save.heroes || {}; if (!HEROES[save.hero]) save.hero = 'nova'; if (!HEROES[save.hero2]) save.hero2 = 'riff'; save.owned = save.owned || ['i_start']; save.past = save.past || {};
 for (const k in HEROES) save.heroes[k] = { xp: 0, gear: { inst: 'i_start' }, badges: {}, ...save.heroes[k] };
-const wins = () => Object.entries({ ...save.past, ...save.best }).map(([k, v]) => { const [song, diff, a, b] = k.split('-'); return { song, diff, boss: BOSS[a] ? a : null, fx: a === 'fx' || b === 'fx', ...v }; });
+const wins = () => Object.entries({ ...save.past, ...save.best }).map(([k, v]) => { const [song, diff, a, b] = k.split('-'); return { song, diff, boss: BOSS[a] ? a : null, fx: a === 'fx' || b === 'fx', call: b === 'call', ...v }; });
 function newGear() { const a = wins(), got = Object.keys(GEAR).filter(k => !save.owned.includes(k) && GEAR[k].ok(a)); save.owned.push(...got); return got; }
 const level = xp => { let n = 1; while (n < 10 && xp >= 60 * n * (n + 1)) n++; return n; };
 const power = n => n >= 10 ? 1.5 : n >= 5 ? 1.25 : 1;
@@ -99,7 +114,7 @@ function posed(k, strum, fret) {
   v.drawImage(q.hands, strum * rw, 0, rw, rh, R[0], R[1], rw, rh); v.drawImage(q.hands, fret * lw, rh, lw, lh, L[0], L[1], lw, lh); return q.live;
 }
 const PLAY = { nova: [[248, 284, 372, 391], [414, 290, 505, 377]], riff: [[245, 231, 376, 369], [422, 243, 522, 323]], koa: [[241, 240, 384, 375], [418, 255, 519, 332]], dazzle: [[248, 259, 370, 369], [418, 263, 515, 350]], scratch: [[224, 215, 396, 376], [419, 229, 537, 331]] };                                            // where the moving arms sit in each hero's picture
-const NEWER = ['i_coffin', 'i_katana', 'i_violin', 'i_gold'];                                            // these four have their own crop, below
+const NEWER = ['i_coffin', 'i_katana', 'i_violin', 'i_gold', 'i_painted', 'i_clock', 'i_lava'];            // these have their own crop, below
 const PLAY2 = { nova: [[248, 284, 367, 391], [414, 289, 505, 377]], riff: [[245, 230, 376, 361], [441, 246, 522, 323]], koa: [[241, 240, 376, 368], [418, 255, 519, 332]], dazzle: [[248, 259, 370, 369], [417, 263, 515, 351]], scratch: [[224, 215, 396, 376], [419, 229, 537, 331]] };
 // Every note is one stroke, down then up. A miss is a short, cut-off stroke.
 function stroke(p, lane, miss) { p.dir = -(p.dir || 1); p.str = { at: G.now, dir: p.dir, from: p.arm === undefined ? 2 : p.arm, miss }; if (!miss) p.fret = lane; }

@@ -28,14 +28,14 @@ In 2-player mode, Player 1 uses WASD or DFJK and Player 2 uses the arrows. If th
 
 ## What's in it
 
-- 76 original songs on ten genre albums, each about 1:30 to 2:10
+- 106 original songs on ten genre albums, each about 1:30 to 2:10
 - Click a song in an album to hear its best 5 seconds
 - Easy, Medium, Hard, Very Hard, and a colour-only Expert
-- **World Tour**, a story mode: ten cities, each with its own stage, gigs and a boss, played as three tours that get harder. The Club Tour is for any difficulty. The Arena Tour brings new songs and tougher bosses, on Medium or higher. The Stadium Tour is ten face-offs on Hard or higher, with a song the boss picks. There are 258 stars to collect
-- Boss fights staged as a band face-off: your hero and band against the boss and theirs, with ten bosses and ten attacks
+- **World Tour**, a story mode: ten cities, each with its own stage, gigs and a boss, played as four tours that get harder. The Club Tour is for any difficulty. The Arena Tour brings new songs and tougher bosses, on Medium or higher. The Festival Tour is open-air shows with 30 songs of its own. The Stadium Tour is ten face-offs on Hard or higher, with a song the boss picks. There are 348 stars to collect
+- Boss fights staged as a band face-off: your hero and band against the boss and theirs, with ten bosses and ten attacks. A boss down to its last 40% turns furious and attacks more often
 - **Call and response duels** on every song, against any boss: it plays a phrase, you play it back by ear, then you improvise one it has to copy. Easy and Medium light up the keys as the boss plays; Expert leaves you only your ears
 - Solo and 2-player versus on one keyboard
-- Five heroes with levels, 35 pieces of unlockable gear (14 of them hard to earn), 24 badges each, and abilities that cancel boss attacks
+- Five heroes with levels, 45 pieces of unlockable gear (24 of them hard to earn), 25 badges each, and abilities that cancel boss attacks
 - Optional effects: boosts and traps
 
 Progress is saved in the browser's local storage.
@@ -48,7 +48,7 @@ Progress is saved in the browser's local storage.
 | `icons.js` | The note and gear pictures in one file, made by `tools/pack_icons.py` |
 | `tables.js` | Lanes, timing windows, difficulties, albums, bosses, effects, saved settings |
 | `heroes.js` | Heroes, gear, badges, XP, abilities and the Character menu |
-| `tour.js` | World Tour stops, story, map, stars and unlocking. Songs added to an album in `tables.js` join the Arena Tour by themselves |
+| `tour.js` | World Tour stops, story, map, stars and unlocking. Songs added to an album in `tables.js` join the Arena Tour by themselves, unless a stop lists them under `fest` for the Festival Tour |
 | `duel.js` | The boss face-off scene: both bands, spotlights, attacks |
 | `answer.js` | Call and response duels: turns, the four playable notes, judging your solo, and the turn display |
 | `game.js` | Audio clock, judging, scoring, drawing, input |

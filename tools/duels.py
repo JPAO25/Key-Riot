@@ -28,7 +28,7 @@ def chroma(x,t0,t1):
     return c/(c.sum()+1e-9)
 def known():
     out={}
-    for f in('songs5.py','songs6.py'):
+    for f in('songs5.py','songs6.py','songs7.py'):
         for q in re.finditer(r"^song\('(\w+)','[^']*','[^']*',\d+,(\d+),'(\w+)'",open(HERE+f).read(),re.M):out[q[1]]=(int(q[2])+SHIFT[q[3]])%12
     return out
 def fit(c,p):return c[p%12]-.8*(c[(p+1)%12]+c[(p-1)%12])                     # how well a note sits on a moment of the backing

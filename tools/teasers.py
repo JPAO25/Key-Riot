@@ -16,7 +16,7 @@ def frames(b):
     return out
 def pcm(f):return np.frombuffer(subprocess.run(['ffmpeg','-loglevel','error','-i',f,'-ac','1','-ar',str(RATE),'-f','f32le','-'],capture_output=True,check=True).stdout,'f4')
 def one(s):
-    k=s['key'];P=[HERE+f'../audio/{k}-{p}.mp3' for p in('back','lead')];x=[pcm(f) for f in P];n=min(map(len,x));back,lead=x[0][:n],x[1][:n]
+    k=s['key'];P=[AUDIO+f'{k}-{p}.mp3' for p in('back','lead')];x=[pcm(f) for f in P];n=min(map(len,x));back,lead=x[0][:n],x[1][:n]
     zero=int(np.argmax(np.abs(back[:int(.42*RATE)])>.3))/RATE+.4;bar=240/s['bpm'];best=None
     for b in range(4,int((s['end']-SEC-1)/bar)):
         a=int((zero+b*bar)*RATE);q=slice(a,a+SEC*RATE);l=lead[q];act=np.mean([np.sqrt((l[i:i+RATE//4]**2).mean())>.02 for i in range(0,len(l),RATE//4)])

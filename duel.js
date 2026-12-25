@@ -41,14 +41,21 @@ function drawDuel(t, beat) {
     (crewArt.mates || []).forEach((m, i) => { const im = m[(st + i) % 3], x = f.lx + (i ? .30 : -.27) * s, W_ = ms_ * 520 / 700; g.drawImage(im, x - W_ / 2, back - ms_ * .94, W_, ms_); });
     (crewArt.crew || []).forEach((m, i) => { if (!m) return; const k = ['crew1', 'crew2'][i], [cw, ch, ax, ay] = FULL[k], u = ms_ / 2.166 / 336, x = f.rx + (i ? -.30 : .27) * s; g.save(); g.globalAlpha = 1 - dead; g.translate(x, back); g.scale(-1, 1); g.drawImage(m[(st + i + 1) % 3], -ax * u, -ay * u, cw * u, ch * u); g.restore(); });
   }
-  cone(f.lx, -h * .02, f.feet, s * .36, H.c, pow); cone(f.rx, -h * .02, f.feet, s * .36, b.glow, (mad ? 1.25 * pow : pow) * (1 - dead));
-  const gl = g.createRadialGradient(f.rx, f.feet - s * .45, 0, f.rx, f.feet - s * .45, s * .5); gl.addColorStop(0, b.glow + (mad ? '88' : '40')); gl.addColorStop(1, b.glow + '00'); g.globalAlpha = 1 - dead; g.fillStyle = gl; g.fillRect(f.rx - s * .5, f.feet - s, s, s); g.globalAlpha = 1;
+  const rage = b.mad && b.finT === null ? 1 : 0, tone = rage ? '#ff3a1a' : b.glow;
+  cone(f.lx, -h * .02, f.feet, s * .36, H.c, pow); cone(f.rx, -h * .02, f.feet, s * .36, tone, (mad || rage ? 1.25 * pow : pow) * (1 - dead));
+  const gl = g.createRadialGradient(f.rx, f.feet - s * .45, 0, f.rx, f.feet - s * .45, s * .5); gl.addColorStop(0, tone + (mad || rage ? '88' : '40')); gl.addColorStop(1, tone + '00'); g.globalAlpha = 1 - dead; g.fillStyle = gl; g.fillRect(f.rx - s * .5, f.feet - s, s, s); g.globalAlpha = 1;
   const come = calm ? 1 : Math.min(1, Math.max(0, (t + 4 * G.beat + DUEL_LEAD) / .7)), slide = (1 - (1 - (1 - come) ** 3)) * w * .4;
-  drawHeroAt(p, t, -slide);
+  drawHeroAt(p, t, -slide); if (rage) embers(t, f, Math.min(1, t - b.fury));
   const hit = calm ? 0 : Math.max(0, 1 - (t - b.hurt) * 7), lunge = atk && !calm ? Math.sin(Math.min(1, hitAt / .6) * Math.PI) * s * .05 : 0;
   g.save(); if (dead || reel) { g.translate(f.rx, f.feet); g.rotate(dead * dead * 1.35 + (reel && !calm ? Math.sin(t * 5) * .05 : 0)); g.translate(-f.rx, -f.feet); }
-  drawFull(b.key, atk ? 5 : dead || t < -4 * G.beat - .2 ? 2 : G.duel && b.finT === null ? bossPick(t, b) : wave(beat * 2 * (mad ? 2 : 1)), f.rx + slide + Math.sin(t * 60) * hit * s * .008, f.feet - lunge, s, 1 - dead * dead, hit * .22); g.restore();
+  drawFull(b.key, atk ? 5 : dead || t < -4 * G.beat - .2 ? 2 : G.duel && b.finT === null ? bossPick(t, b) : wave(beat * 2 * (mad || rage ? 2 : 1)), f.rx + slide + Math.sin(t * 60) * hit * s * .008, f.feet - lunge, s, 1 - dead * dead, hit * .22); g.restore();
   bolts(t, f, b, H);
+}
+// Sparks rising behind a furious boss, on its own side only.
+function embers(t, f, a) {
+  g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = '#ff8a2a';
+  for (let i = 0; i < 26; i++) { const u = calm ? i * .377 % 1 : (t * (.22 + .16 * (i * .618 % 1)) + i * .377) % 1, x = f.rx + ((i * .7548 % 1) - .5) * f.size * .8 + Math.sin(t * 1.7 + i) * f.size * .015, r = f.size * (.004 + .005 * (i * .43 % 1)); g.globalAlpha = Math.max(0, a) * Math.sin(u * Math.PI) * .8; g.beginPath(); g.arc(x, f.feet - u * f.size * 1.02, r, 0, 7); g.fill(); }
+  g.restore();
 }
 function drawHeroAt(p, t, dx) { g.save(); g.translate(dx, 0); drawHero(p, t); g.restore(); }
 // Attacks never cross the note highway. Each one rises above its own side, then drops on the other fighter from overhead.

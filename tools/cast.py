@@ -327,7 +327,7 @@ def drop(l):
     for o in list(l):kill(o)
 HATS=['','g_cap','g_phones','g_straw','g_horn','g_disco','g_antenna','g_crown'];FACE=['f_star','f_visor','f_pixel'];INST=['i_start','i_uke','i_mic','i_keytar','i_flame','i_boom'];BACK=['b_cape','b_speakers','b_wings','b_kraken','b_gears']
 BODYO=list(OBJ);HAIRO=[];sz,sp=700,26
-exec(open(HERE+'gear2.py').read());MODE=dict(i_coffin='strum',i_katana='strum',i_violin='strum',i_gold='strum',i_start='strum',i_flame='strum',i_uke='strum',i_keytar='keys',i_boom='tap',i_mic='grip')
+exec(open(HERE+'gear2.py').read());exec(open(HERE+'gear3.py').read());MODE=dict(i_painted='strum',i_clock='strum',i_lava='strum',i_coffin='strum',i_katana='strum',i_violin='strum',i_gold='strum',i_start='strum',i_flame='strum',i_uke='strum',i_keytar='keys',i_boom='tap',i_mic='grip')
 class Mover:
     """Moves the forearms and hands of the finished, dressed figure. Cloth follows the skin beneath it."""
     def __init__(s):
@@ -427,7 +427,7 @@ elif ARG and ARG[0]=='new':                                  # only the later, h
     hold(False);vis(BODYO+HAIRO,False)
     for g in BACK2:q=back(g);render(OUT+f'{K}_{g}.png',sz,sz,sp);drop(q)
     if K=='riff':
-        for g in HATS2+FACE2+INST2:q=(head_gear if g[0]=='g' else face_gear if g[0]=='f' else inst)(g);[setattr(o,'hide_render',True) for o in q if g[0]=='i' and o.data and getattr(o.data,'extrude',0)==.020];render(OUT+f'thumb_{g}.png',1100 if g[0]!='i' else sz,1100 if g[0]!='i' else sz,24);drop(q)
+        for g in HATS2+FACE2+INST2:q=(head_gear if g[0]=='g' else face_gear if g[0]=='f' else inst)(g);[setattr(o,'hide_render',True) for o in q if g[0]=='i' and o.data and abs(getattr(o.data,'extrude',0)-.020)<1e-5];render(OUT+f'thumb_{g}.png',1100 if g[0]!='i' else sz,1100 if g[0]!='i' else sz,24);drop(q)
 else:
     for g in HATS:
         fl=None if g in('','g_phones','g_antenna') else (lambda h:h[...,2]*0+.075)
@@ -443,5 +443,5 @@ else:
     hold(False);vis(BODYO+HAIRO,False)
     for g in BACK:q=back(g);render(OUT+f'{K}_{g}.png',sz,sz,sp);drop(q)
     if K=='riff':
-        for g in HATS[1:]+FACE+INST:q=(head_gear if g[0]=='g' else face_gear if g[0]=='f' else inst)(g);[setattr(o,'hide_render',True) for o in q if g[0]=='i' and o.data and getattr(o.data,'extrude',0)==.020];render(OUT+f'thumb_{g}.png',1100 if g[0]!='i' else sz,1100 if g[0]!='i' else sz,24);drop(q)
+        for g in HATS[1:]+FACE+INST:q=(head_gear if g[0]=='g' else face_gear if g[0]=='f' else inst)(g);[setattr(o,'hide_render',True) for o in q if g[0]=='i' and o.data and abs(getattr(o.data,'extrude',0)-.020)<1e-5];render(OUT+f'thumb_{g}.png',1100 if g[0]!='i' else sz,1100 if g[0]!='i' else sz,24);drop(q)
 print(K,'done',round(time.time()-T0))

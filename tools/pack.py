@@ -24,7 +24,7 @@ for f in glob.glob(HERE+'build/people/*.png'):
 print(n,'layers')
 p=HERE+'../heroes.js';s=open(p).read();s=re.sub(r'HEAD = (/\*HEAD\*/)?\{[^}]*\};','HEAD = { '+', '.join(f'{k}: [{a}, {b}]' for k,(a,b) in hd.items())+' };',s);open(p,'w').write(s)
 # playing poses: one sheet per hero and instrument, picking arm on the first row and fretting hand on the second
-MODE=dict(i_start='strum',i_flame='strum',i_uke='strum',i_keytar='keys',i_boom='tap',i_mic='grip');RC={};RN={};NEW=['i_coffin','i_katana','i_violin','i_gold']   # the later instruments have their own crop
+MODE=dict(i_start='strum',i_flame='strum',i_uke='strum',i_keytar='keys',i_boom='tap',i_mic='grip');RC={};RN={};NEW=['i_coffin','i_katana','i_violin','i_gold','i_painted','i_clock','i_lava']   # the later instruments have their own crop
 A=HERE+'build/people/anim/'
 def px(r):                                    # the pixels Blender really renders for a border
     f=np.float32;return [int(f(r[0]/700)*f(700)),700-int(f(1-r[1]/700)*f(700)),int(f(r[2]/700)*f(700)),700-int(f(1-r[3]/700)*f(700))]

@@ -29,9 +29,11 @@ python3 songs2.py       # Hold the Light, Sunday Strut, Night Courier, Marble Fl
 python3 songs4.py       # the four Hawaiian reggae songs, Glitter Bomb, Solar Drift, Thunder Alley, Corner Store
 python3 songs5.py  # the 30 World Tour songs: two more for each first album, and all of country, jazz, Latin, arcade and orchestral
 python3 songs6.py  # thirty more, three for each album
+python3 songs7.py  # thirty more for the Festival Tour, three for each album
 python3 build_songs.py  # merge the charts into ../songs.json, in album order
 python3 duels.py        # write the duel phrases for every song to ../duels.json (or name the songs to redo)
 python3 teasers.py      # find each song's 5 second sample for the menu; redo it whenever an MP3 changes
+python3 pack_page.py    # optional: a smaller copy of the audio for a host with tight limits, in build/page
 python3 check_sync.py   # measure how closely the finished audio matches the charts
 ```
 
@@ -40,7 +42,7 @@ python3 check_sync.py   # measure how closely the finished audio matches the cha
 - `music.py` holds the synthesizers, drums, mixing and the code that turns a score into five difficulty charts.
 - `songs3.py` is a library of island instruments used by `songs4.py`. The first versions of three reggae songs are still in it, unused.
 - `songs5.py` describes each song as chords, melody and band, and has the extra instruments (pedal steel, trumpet, accordion, koto, strings and more).
-- `songs6.py` uses the same notation as `songs5.py` for thirty more songs.
+- `songs6.py` and `songs7.py` use the same notation as `songs5.py` for thirty more songs each.
 - `duels.py` picks four notes that fit each song's backing track, and cuts phrases out of its tune on five difficulties. It reads the finished audio and charts, so run it last.
 - `sing.py` turns spoken syllables into sung notes.
 
@@ -57,7 +59,7 @@ python3 venues.py paris 1 40    # a tour stage: honolulu, nashville, neworleans,
 
 python3 cast.py nova            # a hero with every item: nova, riff, koa, dazzle, scratch
 python3 cast.py nova anim       # the same hero's strumming and fretting poses
-python3 cast.py nova new        # only the 14 pieces in gear2.py
+python3 cast.py nova new        # only the 24 pieces in gear2.py and gear3.py (or name the ones to make)
 python3 villain.py woof a       # a boss portrait: a = calm, b = attacking
 python3 villain.py woof play    # the same boss full length, strumming their own instrument (solo = the big pose)
 python3 pack.py                 # build the hero, gear and boss images in ../img
@@ -69,7 +71,7 @@ Rendering is on the CPU. On two cores, a hero takes about 10 minutes, plus 5 for
 - `hero3d.py` has skin, hair and eye materials; `perf.py` adds hair, beards and simulated clothing.
 - `cast.py` defines the five heroes, their outfits and all the gear. `villain.py` does the same for the bosses.
 - `pack_icons.py` bundles the small pictures in `icons/` into `../icons.js`. The two packing scripts above run it for you.
-- `gear2.py` adds the World Tour gear, and `venues.py` builds the ten stages.
+- `gear2.py` adds the World Tour gear, `gear3.py` the Festival Tour gear, and `venues.py` builds the ten stages.
 - `shapes.py` has helpers for the badge.
 
-Backing tracks are saved at 128k and lead tracks at 112k. That keeps the whole game under 256 MiB, the most the playable page can hold. Set `RATE` to use one bitrate for both.
+Backing tracks are saved at 128k and lead tracks at 112k. Set `RATE` to use one bitrate for both. The playable page on claude.ai may hold 512 files and 256 MiB, which is less than the songs need, so it uses the copy made by `pack_page.py`: one file per song, at 96k and 80k. The game plays either kind.
