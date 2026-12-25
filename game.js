@@ -111,7 +111,7 @@ function newGame(demo) {
   G = { s, demo, beat, vs, P, venue: save.mode === 'boss' ? BOSS[save.boss].stage : run ? run.venue : null, T0: 0, src: [], now: -9, mute: false, lastFrame: 0, boss: null };
   P.forEach((p, i) => equip(p, i ? save.hero2 : save.hero, save.mode === 'boss' ? save.boss : null, p.notes.length));
   if (save.mode === 'boss') {
-    const B = run ? { ...BOSS[save.boss], hp: TOUR[run.i].hp, hit: TOUR[run.i].hit } : BOSS[save.boss], bar = 4 * beat, step = Math.round(15 / bar) * bar, W = [];
+    const B = run ? { ...BOSS[save.boss], ...run.foe } : BOSS[save.boss], bar = 4 * beat, step = Math.max(3, Math.round((B.gap || 15) / bar)) * bar, W = [];
     for (let t = step; t < s.end - 4; t += step) {        // two bars of glowing notes, then the attack lands
       const g_ = P[0].notes.filter(n => n.t >= t - 2 * bar - .01 && n.t < t - .01); if (g_.length < 3) continue;
       const w_ = { t, from: t - 2 * bar, notes: g_, atk: B.atk[W.length % B.atk.length], done: false }; g_.forEach(n => n.guard = w_); W.push(w_);
@@ -313,7 +313,11 @@ function venueStage(V, p, even, beat, power) {
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; if (y + H < h) { g.fillStyle = '#07050c'; g.fillRect(0, y + H - 2, w, h); }
 }
 function pit(beat, power) {                                       // the front rows, in front of the players
-  if (!IMG.v_crowd) return; const slim = G.boss && w < h * 1.15, W_ = Math.max(w * 1.04, h * 1.5), H = W_ * 9 / 16, b = calm ? 0 : Math.abs(Math.sin(beat * Math.PI)) * h * .012 * power; if (!slim) g.drawImage(IMG.v_crowd, (w - W_) / 2, h * 1.075 - H - b, W_, H);
+  if (!IMG.v_crowd) return; const slim = G.boss && w < h * 1.15, W_ = Math.max(w * 1.04, h * 1.5), H = W_ * 9 / 16, b = calm ? 0 : Math.abs(Math.sin(beat * Math.PI)) * h * .012 * power; if (slim) return;
+  const more = run ? run.leg : 0;                                 // bigger tours pull bigger crowds, some holding up phone lights
+  for (let i = more; i > 0; i--) { const s_ = 1 - i * .16, W2 = W_ * s_ * 1.25, H2 = H * s_ * 1.25, x = (w - W2) / 2; g.save(); g.globalAlpha = .9; g.translate(w, 0); g.scale(i % 2 ? -1 : 1, 1); g.translate(i % 2 ? 0 : -w, 0); g.drawImage(IMG.v_crowd, x, h * (1.03 - i * .012) - H2 + b * .6, W2, H2); g.restore(); }
+  for (let i = 0; i < more * 16; i++) { const x = (i * .6180 % 1) * w, y = h * (.865 + (i * .377 % 1) * .07) - b; if (Math.abs(x - w / 2) < geo.hw * 1.15) continue; g.globalAlpha = .45 + (calm ? 0 : .3 * Math.sin(beat * .8 + i * 2.1)); g.fillStyle = i % 3 ? '#fff3d8' : '#cfe6ff'; g.beginPath(); g.arc(x, y, h * .0028, 0, 7); g.fill(); } g.globalAlpha = 1;
+  g.drawImage(IMG.v_crowd, (w - W_) / 2, h * 1.075 - H - b, W_, H);
 }
 function draw(t, ms) {
   const beat = t / G.beat, p = calm ? .4 : Math.exp(-(beat - Math.floor(beat)) * 3.5);
@@ -448,7 +452,7 @@ async function begin(demo) {
   audio(); const mine = ++menuTicket; mode = 'load'; show('load');
   const V = save.mode === 'boss' ? BOSS[save.boss].stage : run && run.venue;
   try { await Promise.all([loadSong(save.song), art, V && venue(V), V && !IMG.v_crowd && img('v_crowd', 'img/v_crowd.webp'), save.mode === 'boss' && loadDuel(save.boss, save.hero)]); }
-  catch (e) { console.error(e); if (run) { openTour(run.i); $('tstory').textContent = 'That song could not load. Try again.'; return; } mode = 'menu'; show('menu'); $('start').textContent = 'Could not load. Try again'; return; }
+  catch (e) { console.error(e); if (run) { openTour(run.i, run.leg); $('tstory').textContent = 'That song could not load. Try again.'; return; } mode = 'menu'; show('menu'); $('start').textContent = 'Could not load. Try again'; return; }
   if (mine !== menuTicket) return;
   await ctx.resume(); dress(save.song); newGame(demo); $('hud').className = save.mode; if (G.boss) duelHud(); G.P.forEach(p => { counts(p); abilityHud(p); }); await Promise.all(G.P.map(p => dressHero(p.hero))); show(null); document.activeElement?.blur(); mode = 'play';
   $('quit').textContent = run ? 'Back to the map' : 'Song list'; runFrom(-4 * G.beat - (G.boss ? DUEL_LEAD : .4)); G.lastFrame = -99;
@@ -456,7 +460,7 @@ async function begin(demo) {
 function skipIntro() { if (G && G.boss && G.now < -4 * G.beat - .6) { runFrom(-4 * G.beat - .4); G.lastFrame = -99; return true; } return false; }
 function pause() { if (mode !== 'play') return; mode = 'paused'; G.at = G.now; for (const p of G.P) { p.down = [0, 0, 0, 0]; for (const n of p.notes) if (n.on) { n.on = false; n.drop = G.now; } } stopSrc(); show('paused'); $('resume').focus(); }
 function resume() { if (mode !== 'paused') return; audio(); const p = Math.max(G.at - 2, -4 * G.beat - .4); show(null); document.activeElement?.blur(); G.lastFrame = 99; mode = 'play'; runFrom(p); for (const q of G.P) { q.word = null; q.fx = []; q.str = null; } }
-function leave() { if (run) { const i = run.i; menuTicket++; stopSrc(); mode = 'menu'; openTour(i); } else toMenu(); }
+function leave() { if (run) { const { i, leg: l } = run; menuTicket++; stopSrc(); mode = 'menu'; openTour(i, l); } else toMenu(); }
 function toMenu() { menuTicket++; stopSrc(); mode = 'menu'; endRun(); paint(); show('menu'); $('start').focus(); }
 function finish(failed) {
   mode = 'res'; stopSrc(); if (G.vs) return versus(); $('vres').hidden = true; $('sres').hidden = false; const p = G.P[0], B = G.boss, a = accuracy(p), sc = total(p), gr = failed ? 'F' : a >= 95 ? 'S' : a >= 88 ? 'A' : a >= 78 ? 'B' : a >= 65 ? 'C' : 'D';
@@ -519,7 +523,7 @@ function paint() {
     return `<button data-s="${k}" aria-pressed="${k === save.song}"><i>${i + 1}</i><span><b>${s.title}</b><small>${/vocals/.test(s.style) ? 'With vocals, ' : ''}${s.charts[save.diff].length} notes${b && save.mode !== 'vs' ? `, best ${b.grade} ${b.score.toLocaleString()}` : ''}</small></span><em>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</em></button>`;
   }).join('') + '</div>';
   $('start').textContent = 'Play ' + song().title;
-  const F = frontier(), n = allStars(); $('totour').style.backgroundImage = `linear-gradient(90deg,#1a0f24f2 30%,#1a0f2466),url(img/v_${TOUR[F].id}_base.jpg)`; $('totour').innerHTML = `<span><b>World Tour</b><small>${n ? (beaten(9) ? 'Tour complete' : `Stop ${F + 1} of 10: ${TOUR[F].city}`) + `, ${n} of 120 stars` : 'Story mode: 10 cities, 10 stages, 10 bosses'}</small></span><em>${n ? 'Continue' : 'Start the tour'}</em>`;
+  const l = legNow(), F = frontier(l), n = allStars(); $('totour').style.backgroundImage = `linear-gradient(90deg,#1a0f24f2 30%,#1a0f2466),url(img/v_${TOUR[F].id}_base.jpg)`; $('totour').innerHTML = `<span><b>World Tour</b><small>${n ? (beaten(TOUR.length - 1, l) ? 'All three tours complete' : `${LEGS[l].name}, stop ${F + 1} of ${TOUR.length}: ${TOUR[F].city}`) + `, ${n} of ${maxStars} stars` : `Story mode: 3 tours, 10 cities, ${songs.length} songs, 10 bosses`}</small></span><em>${n ? 'Continue' : 'Start the tour'}</em>`;
   heroCards(); segs('modes', { solo: 'Solo', boss: 'Boss', vs: '2 players' }, save.mode); segs('diffs', names(DIFF), save.diff); segs('diffs2', names(DIFF), save.diff2); segs('pads', { wasd: 'Arrows + WASD', dfjk: 'Arrows + DFJK' }, save.pad);
   $('dl').textContent = save.mode === 'vs' ? `Player 1 (${PADS[save.pad].name})` : 'Difficulty'; $('p2').hidden = save.mode !== 'vs'; $('bossrow').hidden = save.mode !== 'boss';
   $('bosses').innerHTML = Object.entries(BOSS).map(([k, b]) => `<button data-v="${k}" aria-pressed="${k === save.boss}"><img src="img/${k}_a.webp" alt="" width="640" height="480">${b.name}</button>`).join('');

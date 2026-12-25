@@ -45,20 +45,27 @@ function drawDuel(t, beat) {
   const gl = g.createRadialGradient(f.rx, f.feet - s * .45, 0, f.rx, f.feet - s * .45, s * .5); gl.addColorStop(0, b.glow + (mad ? '88' : '40')); gl.addColorStop(1, b.glow + '00'); g.globalAlpha = 1 - dead; g.fillStyle = gl; g.fillRect(f.rx - s * .5, f.feet - s, s, s); g.globalAlpha = 1;
   const come = calm ? 1 : Math.min(1, Math.max(0, (t + 4 * G.beat + DUEL_LEAD) / .7)), slide = (1 - (1 - (1 - come) ** 3)) * w * .4;
   drawHeroAt(p, t, -slide);
-  const hit = calm ? 0 : Math.max(0, 1 - (t - b.hurt) * 7), lunge = atk && !calm ? Math.sin(Math.min(1, hitAt / .6) * Math.PI) * s * .12 : 0;
+  const hit = calm ? 0 : Math.max(0, 1 - (t - b.hurt) * 7), lunge = atk && !calm ? Math.sin(Math.min(1, hitAt / .6) * Math.PI) * s * .05 : 0;
   g.save(); if (dead || reel) { g.translate(f.rx, f.feet); g.rotate(dead * dead * 1.35 + (reel && !calm ? Math.sin(t * 5) * .05 : 0)); g.translate(-f.rx, -f.feet); }
-  drawFull(b.key, atk ? 5 : dead || t < -4 * G.beat - .2 ? 2 : wave(beat * 2 * (mad ? 2 : 1)), f.rx + slide - lunge + Math.sin(t * 60) * hit * s * .008, f.feet, s, 1 - dead * dead, hit * .22); g.restore();
+  drawFull(b.key, atk ? 5 : dead || t < -4 * G.beat - .2 ? 2 : wave(beat * 2 * (mad ? 2 : 1)), f.rx + slide + Math.sin(t * 60) * hit * s * .008, f.feet - lunge, s, 1 - dead * dead, hit * .22); g.restore();
   bolts(t, f, b, H);
 }
 function drawHeroAt(p, t, dx) { g.save(); g.translate(dx, 0); drawHero(p, t); g.restore(); }
-// Each hit throws a spark across the top at the boss, and a landed attack comes back the other way.
+// Attacks never cross the note highway. Each one rises above its own side, then drops on the other fighter from overhead.
 function bolts(t, f, b, H) {
-  g.globalCompositeOperation = 'lighter'; const y0 = f.feet - f.size * .46, top = f.slim ? y0 - f.size * .3 : h * .2;
-  b.bolts = b.bolts.filter(q => t - q.at < .42 && t >= q.at);
-  const fly = (k, ax, bx, col, r) => { for (let i = 0; i < 6; i++) { const u = k - i * .035; if (u < 0 || u > 1) continue; const x = ax + (bx - ax) * u, y = y0 + (top - y0) * 4 * u * (1 - u), R = r * (1 - i * .13), q = g.createRadialGradient(x, y, 0, x, y, R); q.addColorStop(0, i ? col : '#ffffff'); q.addColorStop(.3, col); q.addColorStop(1, col + '00'); g.globalAlpha = .85 - i * .13; g.fillStyle = q; g.fillRect(x - R, y - R, 2 * R, 2 * R); } };
-  for (const q of b.bolts) fly((t - q.at) / .42, f.lx + f.size * .12, f.rx, H.c, f.size * (q.big ? .16 : .055));
-  const k = (t - b.act) / .55; if (k >= 0 && k <= 1) fly(k, f.rx - f.size * .12, f.lx, b.glow, f.size * .17);
-  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+  const s = f.size, waist = f.feet - s * .46, head = f.feet - s * .9, sky = f.slim ? head - s * .22 : Math.max(h * .12, f.feet - s * 1.16);
+  const streak = (x, y0, y1, r, col, a) => {                       // a soft vertical trail with its bright end at y1
+    if (a <= .01) return; const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, col + '00'); q.addColorStop(1, col); g.globalAlpha = a * .7; g.fillStyle = q; g.fillRect(x - r * .22, Math.min(y0, y1), r * .44, Math.abs(y1 - y0));
+    const e = g.createRadialGradient(x, y1, 0, x, y1, r); e.addColorStop(0, '#ffffff'); e.addColorStop(.3, col); e.addColorStop(1, col + '00'); g.globalAlpha = a; g.fillStyle = e; g.fillRect(x - r, y1 - r, 2 * r, 2 * r);
+  };
+  const send = (k, from, to, col, r, a) => {                       // first half up, second half down
+    if (k < 0 || k > 1) return;
+    if (k < .45) { const u = k / .45, y = waist + (sky - waist) * u; streak(from, Math.min(waist, y + s * .24), y, r, col, a * (1 - u * u)); }
+    else { const u = (k - .45) / .55, y = sky + (waist - sky) * u * u; streak(to, Math.max(sky, y - s * .30), y, r, col, a * Math.min(1, u * 4, (1 - u) * 5)); }
+  };
+  b.bolts = b.bolts.filter(q => t - q.at < .5 && t >= q.at); g.save(); g.globalCompositeOperation = 'lighter';
+  for (const q of b.bolts) send((t - q.at) / .5, f.lx + s * .1, f.rx, H.c, s * (q.big ? .12 : .035), q.big ? .9 : .45);
+  send((t - b.act) / .6, f.rx, f.lx, b.glow, s * .13, .9); g.restore();
 }
 // The entrance: names and a big VS before the count-in.
 function versusCard(t) {
@@ -68,7 +75,7 @@ function versusCard(t) {
   strip(w * .18, w / 2, H.c, .8); strip(w * .82, w / 2, b.glow, .8); g.textBaseline = 'middle';
   const nm = Math.min(px * .3, w * .034); g.textAlign = 'right'; shout(H.name, w / 2 - px * .82, y, nm, '#fff6ea', a); g.textAlign = 'left'; shout(b.name, w / 2 + px * .82, y, nm, '#fff6ea', a);
   g.textAlign = 'center'; g.translate(w / 2, y); g.scale(bang, bang); shout('VS', 0, 0, px * .62, '#ffd43a', a); g.setTransform(cv.width / w, 0, 0, cv.height / h, 0, 0);
-  g.textBaseline = 'alphabetic'; if (run) shout(`${TOUR[run.i].city}. "${TOUR[run.i].taunt}"`, w / 2, y + px * .68, Math.min(24, w * .024), '#ffe9b8', a); g.restore(); g.textAlign = 'center';
+  g.textBaseline = 'alphabetic'; if (run) shout(`${TOUR[run.i].city}. "${stopAt(run.i, run.leg).taunt}"`, w / 2, y + px * .68, Math.min(24, w * .024), '#ffe9b8', a); g.restore(); g.textAlign = 'center';
 }
 function duelHud() {                                             // fighter-style bars along the top
   const b = G.boss, p = G.P[0]; $('dn0').textContent = HEROES[p.hero].name; $('dn1').textContent = b.name; $('duel').style.setProperty('--a', HEROES[p.hero].c); $('duel').style.setProperty('--b', b.glow); $('dp1').src = `img/${b.key}_a.webp`; face($('dp0'), p.hero);

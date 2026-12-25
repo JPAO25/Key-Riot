@@ -28,12 +28,12 @@ In 2-player mode, Player 1 uses WASD or DFJK and Player 2 uses the arrows. If th
 
 ## What's in it
 
-- 46 original songs on ten genre albums, each about 1:30 to 2:10
+- 76 original songs on ten genre albums, each about 1:30 to 2:10
 - Easy, Medium, Hard, Very Hard, and a colour-only Expert
-- **World Tour**, a story mode: ten cities, each with its own stage, three gigs and a boss. Clear two gigs to face the boss, beat the boss to open the next city, and collect 120 stars
+- **World Tour**, a story mode: ten cities, each with its own stage, gigs and a boss, played as three tours that get harder. The Club Tour is for any difficulty. The Arena Tour brings new songs and tougher bosses, on Medium or higher. The Stadium Tour is ten face-offs on Hard or higher, with a song the boss picks. There are 258 stars to collect
 - Boss fights staged as a band face-off: your hero and band against the boss and theirs, with ten bosses and ten attacks
 - Solo and 2-player versus on one keyboard
-- Five heroes with levels, 35 pieces of unlockable gear (14 of them hard to earn), 21 badges each, and abilities that cancel boss attacks
+- Five heroes with levels, 35 pieces of unlockable gear (14 of them hard to earn), 23 badges each, and abilities that cancel boss attacks
 - Optional effects: boosts and traps
 
 Progress is saved in the browser's local storage.
@@ -45,7 +45,7 @@ Progress is saved in the browser's local storage.
 | `index.html` | Page, menus and styles |
 | `tables.js` | Lanes, timing windows, difficulties, albums, bosses, effects, saved settings |
 | `heroes.js` | Heroes, gear, badges, XP, abilities and the Character menu |
-| `tour.js` | World Tour stops, story, map, stars and unlocking |
+| `tour.js` | World Tour stops, story, map, stars and unlocking. Songs added to an album in `tables.js` join the Arena Tour by themselves |
 | `duel.js` | The boss face-off scene: both bands, spotlights, attacks |
 | `game.js` | Audio clock, judging, scoring, drawing, input |
 | `songs.json` | Song details, note charts and lyrics |

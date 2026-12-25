@@ -12,6 +12,7 @@ const HARD = ['hard', 'vhard', 'expert'], VERY = ['vhard', 'expert'];
 const count = (i, a, d, acc = 0) => new Set(a.filter(x => (i === null || GENRES[i].songs.includes(x.song)) && (!d || d.includes(x.diff)) && x.acc >= acc).map(x => x.song)).size;
 const alb = (i, n) => a => count(i, a) >= n, foes = (a, d) => new Set(a.filter(x => x.boss && d.includes(x.diff)).map(x => x.boss));
 const beat = b => a => a.some(x => x.boss === b), on = (...d) => a => a.some(x => d.includes(x.diff));
+const ALL = GENRES.reduce((n, x) => n + x.songs.length, 0), STARGOAL = Math.round(maxStars * .08) * 10;      // these goals grow with the song list
 const GEAR = {
   g_cap: { slot: 'head', name: 'Black cap', how: 'Finish any song', ok: a => a.length > 0, perk: { xp: .05 } },
   g_phones: { slot: 'head', name: 'Headphones', how: 'Finish 5 different songs', ok: a => new Set(a.map(x => x.song)).size >= 5, perk: { charge: .06 } },
@@ -40,15 +41,15 @@ const GEAR = {
   g_kabuto: { slot: 'head', name: 'Neon kabuto', how: 'Beat Neon Ronin on Very Hard or higher', ok: a => foes(a, VERY).has('ronin'), perk: { dmg: .12, guard: .05 } },
   g_halo: { slot: 'head', name: 'Star halo', how: 'Earn an S grade on 20 songs, on Hard or higher', need: a => [new Set(a.filter(x => x.grade === 'S' && HARD.includes(x.diff)).map(x => x.song)).size, 20], perk: { xp: .25, charge: .08 } },
   f_bandana: { slot: 'face', name: 'Outlaw bandana', how: 'Beat Dusty Graves on Hard or higher', ok: a => foes(a, HARD).has('dusty'), perk: { dmg: .08 } },
-  f_mardi: { slot: 'face', name: 'Mardi Gras mask', how: 'Score 90% on every Jazz and blues song, on Hard or higher', need: a => [count(6, a, HARD, 90), 4], perk: { charge: .12 } },
+  f_mardi: { slot: 'face', name: 'Mardi Gras mask', how: 'Score 90% on every Jazz and blues song, on Hard or higher', need: a => [count(6, a, HARD, 90), GENRES[6].songs.length], perk: { charge: .12 } },
   f_half: { slot: 'face', name: 'Phantom mask', how: 'Beat The Maestro on Very Hard or higher', ok: a => foes(a, VERY).has('maestro'), perk: { dmg: .10, charge: .08 } },
-  i_coffin: { slot: 'inst', name: 'Coffin guitar', how: 'Finish every Country song on Very Hard or higher', need: a => [count(5, a, VERY), 4], perk: { dmg: .14 } },
-  i_violin: { slot: 'inst', name: 'Violin guitar', how: 'Score 85% on every Orchestral song, on Very Hard or higher', need: a => [count(9, a, VERY, 85), 4], perk: { charge: .16 } },
-  i_katana: { slot: 'inst', name: 'Neon blade', how: 'Finish every Arcade and J-pop song on Expert', need: a => [count(8, a, ['expert']), 4], perk: { dmg: .18 } },
-  i_gold: { slot: 'inst', name: 'Solid gold guitar', how: 'Finish all 46 songs on Hard or higher', need: a => [count(null, a, HARD), 46], perk: { dmg: .12, charge: .12, xp: .12 } },
-  b_marigold: { slot: 'back', name: 'Marigold altar', how: 'Score 90% on every Latin song, on Very Hard or higher', need: a => [count(7, a, VERY, 90), 4], perk: { guard: .15 } },
+  i_coffin: { slot: 'inst', name: 'Coffin guitar', how: 'Finish every Country song on Very Hard or higher', need: a => [count(5, a, VERY), GENRES[5].songs.length], perk: { dmg: .14 } },
+  i_violin: { slot: 'inst', name: 'Violin guitar', how: 'Score 85% on every Orchestral song, on Very Hard or higher', need: a => [count(9, a, VERY, 85), GENRES[9].songs.length], perk: { charge: .16 } },
+  i_katana: { slot: 'inst', name: 'Neon blade', how: 'Finish every Arcade and J-pop song on Expert', need: a => [count(8, a, ['expert']), GENRES[8].songs.length], perk: { dmg: .18 } },
+  i_gold: { slot: 'inst', name: 'Solid gold guitar', how: `Finish all ${ALL} songs on Hard or higher`, need: a => [count(null, a, HARD), ALL], perk: { dmg: .12, charge: .12, xp: .12 } },
+  b_marigold: { slot: 'back', name: 'Marigold altar', how: 'Score 90% on every Latin song, on Very Hard or higher', need: a => [count(7, a, VERY, 90), GENRES[7].songs.length], perk: { guard: .15 } },
   b_flags: { slot: 'back', name: 'War banners', how: 'Beat all 10 bosses on Hard or higher', need: a => [foes(a, HARD).size, 10], perk: { dmg: .15 } },
-  b_phoenix: { slot: 'back', name: 'Phoenix wings', how: 'Earn 100 stars on the World Tour', need: () => [allStars(), 100], perk: { charge: .15, xp: .15, guard: .05 } } };
+  b_phoenix: { slot: 'back', name: 'Phoenix wings', how: `Earn ${STARGOAL} stars on the World Tour`, need: () => [allStars(), STARGOAL], perk: { charge: .15, xp: .15, guard: .05 } } };
 for (const x of Object.values(GEAR)) if (x.need) x.ok = a => { const [n, of] = x.need(a); return n >= of; };
 const PERK = { charge: 'ability charge', dmg: 'boss damage', guard: 'less energy lost', xp: 'XP' };
 const BADGES = {
@@ -59,6 +60,7 @@ const BADGES = {
   cancel: { name: 'Not today', mark: '!', how: 'Cancel a boss attack with an ability', ok: r => r.p.cancels > 0 },
   foe: { name: 'Rival beaten', mark: '★', how: 'Beat this hero’s rival boss', ok: r => r.boss && !r.failed && HEROES[r.p.hero].foe === r.boss },
   tour: { name: 'World Tour', mark: '10', how: 'Beat The Maestro on the World Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run },
+  arena: { name: 'Arena headliner', mark: 'II', how: 'Finish the Arena Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && run.leg === 1 }, stadium: { name: 'Stadium legend', mark: 'III', how: 'Finish the Stadium Tour', ok: r => r.boss === 'maestro' && !r.failed && !!run && run.leg === 2 },
   ...Object.fromEntries(Object.keys(BOSS).map(b => ['b_' + b, { name: b, img: b + '_a', how: 'boss', boss: b, ok: r => r.boss === b && !r.failed }])) };
 const XP_DIFF = { easy: 1, medium: 1.3, hard: 1.6, vhard: 2, expert: 2.5 };
 
