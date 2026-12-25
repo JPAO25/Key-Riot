@@ -153,10 +153,10 @@ function zap() {
   const t = ctx.currentTime; [523, 659, 784, 1047].forEach((f, i) => { const o = ctx.createOscillator(), q = ctx.createGain(); o.type = 'triangle'; o.frequency.value = f; const a = t + i * .045; q.gain.setValueAtTime(.0001, a); q.gain.exponentialRampToValueAtTime(.12, a + .005); q.gain.exponentialRampToValueAtTime(.0001, a + .3); o.connect(q).connect(out); o.start(a); o.stop(a + .32); });
 }
 function abilityHud(p) {
-  for (const b of document.querySelectorAll(`[data-ab="${p.i}"]`)) { const full = p.charge >= 100; b.classList.toggle('full', full); b.firstElementChild.style.width = p.charge + '%'; b.lastElementChild.textContent = `${HEROES[p.hero].skill}${full ? (G.vs && p.i ? ': Enter' : ': Space') : ''}`; }
+  for (const b of document.querySelectorAll(`[data-ab="${p.i}"]`)) { const full = p.charge >= 100; b.classList.toggle('full', full); b.firstElementChild.style.width = p.charge + '%'; b.lastElementChild.textContent = `${HEROES[p.hero].skill}${full ? (touch ? ': tap' : G.vs && p.i ? ': Enter' : ': Space') : ''}`; }
 }
 function heroSpot(p) {                                           // where a hero stands: picture size, centre x and feet y
-  layout(p); const vs = G.vs, gap = geo.cx - geo.hw * 1.12;
+  layout(p); const vs = G.vs, gap = geo.cx - geo.ext * 1.12;
   if (G.boss) { const f = duelSpot(); return { size: f.size, x: f.lx, y: f.feet }; }
   const slim = !vs && gap < 110, size = vs ? Math.min(h * .5, w * .27) : slim ? Math.min(w * .5, h * .46) : Math.min(h * .7, gap * 2.1);
   return { size, x: vs ? w / 2 + (p.i ? 1 : -1) * size * .17 : slim ? size * .24 : gap * .46, y: (vs ? h * .7 : slim ? h * .72 : G.venue ? h * .945 : h * .985) };

@@ -158,8 +158,10 @@ const EFF = {
 const GOOD = ['double', 'steady', 'shield', 'cheer'], BAD = ['fog', 'rush', 'wobble', 'grey', 'tiny', 'half', 'ink', 'flicker', 'dust', 'lights', 'petals', 'glitch', 'tempo'];
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
+const touch = matchMedia('(pointer:coarse)').matches;              // a phone or tablet, so talk about taps, not keys
+
 // ---------- saved settings
-let save = { mode: 'solo', diff2: 'easy', boss: 'woof', fx: false, pad: 'wasd', song: 'neon', diff: 'easy', speed: 1, turbo: false, offset: 0, fail: false, best: {} };
+let save = { mode: 'solo', diff2: 'easy', boss: 'woof', fx: false, pad: 'wasd', board: 'highway', song: 'neon', diff: 'easy', speed: 1, turbo: false, offset: 0, fail: false, best: {} };
 try { save = { ...save, ...JSON.parse(localStorage.getItem('keyriot') || '{}') }; } catch (e) {}
 if (!(save.v >= 3)) {                                              // the old Expert charts are now Very Hard, so their scores move with them
   save.best = Object.fromEntries(Object.entries(save.best).map(([k, v]) => [k.replace('-expert', '-vhard'), v])); save.v = 3;

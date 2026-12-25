@@ -19,7 +19,7 @@ async function loadDuel(bossKey, hero) {
 }
 // Hero pictures show 2.166 m in 700 pixels; the boss sheets show 336 pixels to the metre.
 function duelSpot() {
-  const gap = geo.cx - geo.hw * 1.1, slim = gap < 170;
+  const gap = geo.cx - geo.ext * 1.1, slim = gap < 170;
   if (slim) { const size = Math.min(h * .36, w * .62); return { slim, size, lx: w * .2, rx: w * .8, feet: h * .455 }; }
   const size = Math.min(h * .74, gap * 1.75); return { slim, size, lx: gap * .56, rx: w - gap * .56, feet: h * .93 };
 }
