@@ -1,12 +1,14 @@
 'use strict';
 // ---------- audio
-let ctx, out, mus, leadGain, songs = [], buffers = {};
+let ctx, out, trim, mus, leadGain, songs = [], buffers = {};
 function audio() {
   if (!ctx) {
     ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
     out = ctx.createGain(); out.connect(ctx.destination);
-    mus = ctx.createGain(); mus.connect(out); leadGain = ctx.createGain(); leadGain.connect(mus);
+    trim = ctx.createGain(); trim.connect(out);                    // evens out loudness from song to song, see tools/loudness.py
+    mus = ctx.createGain(); mus.connect(trim); leadGain = ctx.createGain(); leadGain.connect(mus);
   }
+  if (navigator.audioSession) navigator.audioSession.type = 'playback';   // so an iPhone's silent switch does not mute the music
   if (ctx.state !== 'running') ctx.resume();
   return ctx;
 }
@@ -68,12 +70,12 @@ function stopTease() {
 }
 async function playTease(key) {
   const again = tease && tease.key === key; stopTease(); if (again || !TEASE[key]) return;      // a second click stops it
-  audio(); const no = teaseNo, T = tease = { key, stop: new AbortController(), src: [] }, q = TEASE[key], cut = songs.find(s => s.key === key).cut;
+  audio(); const no = teaseNo, T = tease = { key, stop: new AbortController(), src: [] }, q = TEASE[key], { cut, gain = 1 } = songs.find(s => s.key === key);
   try {
     const pair = teased[key] || await Promise.all([['back', q[0], q[1]], ['lead', q[2], q[3]]].map(async ([p, a, n]) => { const b = await getSlice(cut ? `audio/${key}.mp3` : `audio/${key}-${p}.mp3`, cut && p === 'lead' ? a + cut : a, n, T.stop.signal); return new Promise((ok, no_) => ctx.decodeAudioData(b, ok, no_)); }));
     teased[key] = pair; await ctx.resume(); if (no !== teaseNo) return;
     const t = ctx.currentTime + .03, end = t + TEASE_SEC, v = T.gain = ctx.createGain(); v.connect(out);
-    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + .04); v.gain.setValueAtTime(1, end - .7); v.gain.linearRampToValueAtTime(0, end);
+    v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(gain, t + .04); v.gain.setValueAtTime(gain, end - .7); v.gain.linearRampToValueAtTime(0, end);
     for (const b of pair) { const n = ctx.createBufferSource(); n.buffer = b; n.connect(v); n.start(t, .078); n.stop(end); T.src.push(n); }      // skip the three run-up frames
     T.from = performance.now(); $('songs').querySelector(`[data-s="${key}"]`)?.classList.add('hear');
     T.src[0].onended = () => { if (tease === T) stopTease(); };
@@ -164,7 +166,7 @@ function enrage() {
   b.fury = G.now; b.say = { text: b.name + ' is furious! Attacks come faster', at: G.now, long: true };
 }
 function runFrom(p) {
-  stopSrc(); clk = null; sampleClock(); mus.gain.cancelScheduledValues(0); mus.gain.setValueAtTime(1, ctx.currentTime);
+  stopSrc(); clk = null; sampleClock(); trim.gain.value = G.s.gain || 1; mus.gain.cancelScheduledValues(0); mus.gain.setValueAtTime(1, ctx.currentTime);
   const t = ctx.currentTime + .15; G.T0 = t - p;
   const [b, l] = buffers[G.s.key];
   for (const [x, node] of [[b, mus], [l, leadGain]]) {

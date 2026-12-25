@@ -31,6 +31,7 @@ python3 songs5.py  # the 30 World Tour songs: two more for each first album, and
 python3 songs6.py  # thirty more, three for each album
 python3 songs7.py  # thirty more for the Festival Tour, three for each album
 python3 build_songs.py  # merge the charts into ../songs.json, in album order
+python3 loudness.py     # store how much to turn each song up or down, so all play equally loud and none clips
 python3 duels.py        # write the duel phrases for every song to ../duels.json (or name the songs to redo)
 python3 teasers.py      # find each song's 5 second sample for the menu; redo it whenever an MP3 changes
 python3 pack_page.py    # optional: a smaller copy of the audio for a host with tight limits, in build/page
@@ -56,6 +57,9 @@ python3 logo.py && python3 notes.py && python3 badge.py
 python3 album.py pop 800 56     # covers: island, pop, electro, rock, hip, country, jazz, latin, arcade, orch
 python3 venues.py paris 1 40    # a tour stage: honolulu, nashville, neworleans, mexico, newyork, london, paris, berlin, tokyo, vienna; or crowd
 ./pack_stage.sh                 # convert all of the above into ../img
+
+for s in round diamond slab hex; do python3 notes.py $s; done   # the key shapes for the other four boards
+python3 pack_keys.py            # put them on one sheet, ../img/keys.webp
 
 python3 cast.py nova            # a hero with every item: nova, riff, koa, dazzle, scratch
 python3 cast.py nova anim       # the same hero's strumming and fretting poses

@@ -85,8 +85,11 @@ if ((save.v || 0) < 4) {                                         // the reggae s
   save.past = {}; for (const k in save.best) if (/^(salt|trade|lava)-/.test(k)) { save.past[k] = save.best[k]; delete save.best[k]; }
   save.v = 4;
 }
-save.heroes = save.heroes || {}; if (!HEROES[save.hero]) save.hero = 'nova'; if (!HEROES[save.hero2]) save.hero2 = 'riff'; save.owned = save.owned || ['i_start']; save.past = save.past || {};
-for (const k in HEROES) save.heroes[k] = { xp: 0, gear: { inst: 'i_start' }, badges: {}, ...save.heroes[k] };
+if (!known(HEROES, save.hero)) save.hero = 'nova'; if (!known(HEROES, save.hero2)) save.hero2 = 'riff';
+save.owned = [...new Set(['i_start', ...(Array.isArray(save.owned) ? save.owned : [])])].filter(k => known(GEAR, k)); save.past = save.past || {};
+{ const was = bag(save.heroes); save.heroes = {};                   // keep only heroes, gear and badges that exist, each in its own slot
+  for (const k in HEROES) { const q = bag(was[k]), wear = Object.entries(bag(q.gear)).filter(([s, id]) => known(GEAR, id) && GEAR[id].slot === s);
+    save.heroes[k] = { xp: num(q.xp, 0, 1e9, 0), gear: { inst: 'i_start', ...Object.fromEntries(wear) }, badges: Object.fromEntries(Object.keys(bag(q.badges)).filter(b => known(BADGES, b)).map(b => [b, 1])) }; } }
 const wins = () => Object.entries({ ...save.past, ...save.best }).map(([k, v]) => { const [song, diff, a, b] = k.split('-'); return { song, diff, boss: BOSS[a] ? a : null, fx: a === 'fx' || b === 'fx', call: b === 'call', ...v }; });
 function newGear() { const a = wins(), got = Object.keys(GEAR).filter(k => !save.owned.includes(k) && GEAR[k].ok(a)); save.owned.push(...got); return got; }
 const level = xp => { let n = 1; while (n < 10 && xp >= 60 * n * (n + 1)) n++; return n; };

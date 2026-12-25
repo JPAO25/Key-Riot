@@ -162,7 +162,19 @@ const touch = matchMedia('(pointer:coarse)').matches;              // a phone or
 
 // ---------- saved settings
 let save = { mode: 'solo', diff2: 'easy', boss: 'woof', fx: false, pad: 'wasd', board: 'highway', song: 'neon', diff: 'easy', speed: 1, turbo: false, offset: 0, fail: false, best: {} };
-try { save = { ...save, ...JSON.parse(localStorage.getItem('keyriot') || '{}') }; } catch (e) {}
+// Saved data is only trusted for its shape: anything of the wrong type, out of range or unknown is dropped, because parts of it end up in the page.
+const known = (o, k) => typeof k === 'string' && Object.hasOwn(o, k), bag = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {};
+const num = (v, lo, hi, d) => typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d;
+const scores = o => Object.fromEntries(Object.entries(bag(o)).filter(([k, v]) => /^[a-z0-9]+(-[a-z0-9]+){1,3}$/.test(k) && /^[SABCDF]$/.test(bag(v).grade))
+  .map(([k, v]) => [k, { score: num(v.score, 0, 1e9, 0), acc: num(v.acc, 0, 100, 0), grade: v.grade }]));
+const stars = o => Object.fromEntries(Object.entries(bag(o)).filter(([k]) => /^[a-z0-9-]+$/.test(k)).map(([k, v]) => [k, Math.round(num(v, 0, 3, 0))]));
+function tidy(raw, d) {
+  const q = bag(raw), oneOf = (k, o) => known(o, q[k]) ? q[k] : d[k], yes = k => typeof q[k] === 'boolean' ? q[k] : d[k], t = bag(q.tour);
+  return { mode: oneOf('mode', { solo: 1, boss: 1, duel: 1, vs: 1 }), diff: oneOf('diff', DIFF), diff2: oneOf('diff2', DIFF), boss: oneOf('boss', BOSS), pad: oneOf('pad', PADS), board: typeof q.board === 'string' ? q.board : d.board,
+    song: typeof q.song === 'string' ? q.song : d.song, fx: yes('fx'), turbo: yes('turbo'), fail: yes('fail'), speed: num(q.speed, .6, 3, d.speed), offset: Math.round(num(q.offset, -300, 300, d.offset)), v: num(q.v, 0, 99, 0), duels: num(q.duels, 0, 1e6, 0),
+    best: scores(q.best), past: scores(q.past), hero: q.hero, hero2: q.hero2, owned: q.owned, heroes: bag(q.heroes), tour: { won: stars(t.won), ...(t.st ? { st: stars(t.st) } : {}) } };
+}
+try { save = tidy(JSON.parse(localStorage.getItem('keyriot') || '{}'), save); } catch (e) {}
 if (!(save.v >= 3)) {                                              // the old Expert charts are now Very Hard, so their scores move with them
   save.best = Object.fromEntries(Object.entries(save.best).map(([k, v]) => [k.replace('-expert', '-vhard'), v])); save.v = 3;
 }
