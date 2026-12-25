@@ -92,7 +92,7 @@ function rand(seed) { let a = seed; return () => { a = (a + 0x6D2B79F5) | 0; let
 function player(i, s, diff) {
   const D = DIFF[diff], notes = s.charts[diff].map(([t, lane, hold]) => ({ t, lane, hold, j: -1 }));
   return { i, diff, D, notes, traps: [], head: 0, score: 0, bonus: 0, streak: 0, max: 0, n: [0, 0, 0, 0, 0], early: 0, late: 0, stray: 0, sum: 0,
-    crowd: save.mode === 'boss' ? 100 : 55, devs: [], holds: 0, down: [0, 0, 0, 0], flash: [-9, -9, -9, -9], fx: [], word: null, eff: {}, note: null, ah: D.ahead / speed(), mute: false, boosts: 0, sprung: 0 };
+    crowd: facing() ? 100 : 55, devs: [], holds: 0, down: [0, 0, 0, 0], flash: [-9, -9, -9, -9], fx: [], word: null, eff: {}, note: null, ah: D.ahead / speed(), mute: false, boosts: 0, sprung: 0 };
 }
 // Boosts replace ordinary notes. Traps sit alone in a lane that is empty around them, so avoiding one never costs a real note.
 function sprinkle(p, s, seed) {
@@ -107,9 +107,10 @@ function sprinkle(p, s, seed) {
 }
 function newGame(demo) {
   const s = song(), beat = 60 / s.bpm, vs = save.mode === 'vs', P = [player(0, s, save.diff)]; if (vs) P.push(player(1, s, save.diff2));
-  if (save.fx) P.forEach((p, i) => sprinkle(p, s, s.bpm * 7 + (vs && save.diff === save.diff2 ? 0 : i)));
-  G = { s, demo, beat, vs, P, venue: save.mode === 'boss' ? BOSS[save.boss].stage : run ? run.venue : null, T0: 0, src: [], now: -9, mute: false, lastFrame: 0, boss: null };
-  P.forEach((p, i) => equip(p, i ? save.hero2 : save.hero, save.mode === 'boss' ? save.boss : null, p.notes.length));
+  if (save.fx && !dueling()) P.forEach((p, i) => sprinkle(p, s, s.bpm * 7 + (vs && save.diff === save.diff2 ? 0 : i)));
+  G = { s, demo, beat, vs, P, venue: facing() ? BOSS[save.boss].stage : run ? run.venue : null, T0: 0, src: [], now: -9, mute: false, lastFrame: 0, boss: null, duel: null };
+  if (dueling()) newDuel();
+  P.forEach((p, i) => equip(p, i ? save.hero2 : save.hero, facing() ? save.boss : null, p.notes.length));
   if (save.mode === 'boss') {
     const B = run ? { ...BOSS[save.boss], ...run.foe } : BOSS[save.boss], bar = 4 * beat, step = Math.max(3, Math.round((B.gap || 15) / bar)) * bar, W = [];
     for (let t = step; t < s.end - 4; t += step) {        // two bars of glowing notes, then the attack lands
@@ -128,10 +129,10 @@ function runFrom(p) {
     n.start(Math.max(t, G.T0), x.zero + Math.max(0, p)); G.src.push(n);
   }
   for (let i = 1; i <= 4; i++) if (-i * G.beat >= p - .001) G.src.push(tick(G.T0 - i * G.beat, i === 4));
-  for (const p_ of G.P) p_.mute = false; lead(true); if (G.boss && G.boss.finT !== null) outro();
+  for (const p_ of G.P) p_.mute = false; G.mute = false; leadGain.gain.cancelScheduledValues(0); leadGain.gain.setValueAtTime(G.duel && G.boss.finT === null ? 0 : 1, ctx.currentTime); if (G.duel) duelRewind(p); if (G.boss && G.boss.finT !== null) outro();
 }
 function stopSrc() { if (G) { for (const n of G.src) { try { n.stop(); } catch (e) {} n.disconnect(); } G.src = []; } }
-function lead(on) { if (G.mute === !on) return; G.mute = !on; leadGain.gain.setTargetAtTime(on ? 1 : .12, ctx.currentTime, .012); }
+function lead(on) { if (G.mute === !on || G.duel && G.boss.finT === null) return; G.mute = !on; leadGain.gain.setTargetAtTime(on ? 1 : .12, ctx.currentTime, .012); }
 const songTime = ms => heard(ms) - G.T0 - save.offset / 1000;
 const mult = p => Math.min(4, 1 + Math.floor(p.streak / 10));
 const has = (p, k) => p.eff[k] > G.now;
@@ -150,7 +151,7 @@ function hurtBoss(x) {
 function finale() {
   const b = G.boss, p = G.P[0], bar = 4 * G.beat, phrase = bar * (bar > 2.5 ? 2 : 4); let T = Math.ceil((G.now + 4.5) / phrase) * phrase;
   if (T > G.s.end - 5) T = Math.max(G.s.end, G.now + .2);
-  b.finT = T; b.finFrom = G.now; for (const a of b.W) if (!a.done) a.done = a.skip = true;
+  if (G.duel) duelEnding(T); b.finT = T; b.finFrom = G.now; if (G.duel) { G.mute = true; lead(true); } for (const a of b.W) if (!a.done) a.done = a.skip = true;
   for (const k of BAD) p.eff[k] = 0;
   p.notes = p.notes.filter(n => n.t < T + .02); p.traps = p.traps.filter(x => x.t < G.now + .5);
   const last = p.notes.filter(n => n.t > T - .02 && n.j < 0);
@@ -170,7 +171,7 @@ function judge(p, note, j, dt) {
   note.j = j; note.dt = dt; const J = JUDGE[j]; stroke(p, note.lane, j === 4); p.n[j]++; p.sum += J.acc;
   const saved = j === 4 && has(p, 'shield') && p.shield > 0;
   if (saved) { p.shield--; if (!p.shield) p.eff.shield = 0; }
-  else p.crowd = Math.max(0, Math.min(100, p.crowd + (J.crowd < 0 ? J.crowd * p.D.hurt * p.guard : J.crowd * (G.boss ? .35 : 1))));
+  else p.crowd = Math.max(0, Math.min(100, p.crowd + (J.crowd < 0 ? J.crowd * p.D.hurt * p.guard : J.crowd * (G.duel ? .5 : G.boss ? .35 : 1))));
   if (j === 4) { if (!saved) { if (p.streak > 4) p.lost = p.streak; p.streak = 0; } p.mute = true; }
   else {
     p.streak++; p.max = Math.max(p.max, p.streak); p.score += J.pts * rate(p) * (note.last ? 5 : note.fin ? 1.5 : 1); p.mute = false; p.devs.push(dt);
@@ -184,7 +185,7 @@ function judge(p, note, j, dt) {
       else give(p, note.boost);
     }
     if (G.boss && G.boss.bolts.length < 8) G.boss.bolts.push({ at: G.now });
-    hurtBoss(J.acc * (1 + .1 * (mult(p) - 1)) * (has(p, 'double') ? 1.5 : 1) * p.dmg);
+    if (G.duel && note.r) duelHit(p, note, J); else hurtBoss(J.acc * (1 + .1 * (mult(p) - 1)) * (has(p, 'double') ? 1.5 : 1) * p.dmg);
   }
   leadMix(); p.word = { j, dt, at: G.now, saved };
   counts(p); abilityHud(p); if (G.demo && p.charge >= 100 && (!G.boss || G.boss.W.some(a => a.told && !a.done))) useAbility(p.i);
@@ -193,7 +194,7 @@ function judge(p, note, j, dt) {
 function press(i, lane, ms) {
   const p = G.P[i]; if (mode !== 'play' || !p) return;
   const t = songTime(ms), k = winOf(p), W = JUDGE[3].win * k; p.flash[lane] = t; p.down[lane]++;
-  if (G.demo) return;
+  if (G.demo || G.duel && duelPress(p, lane, t)) return;
   let n = null;
   for (let q = p.head; q < p.notes.length && p.notes[q].t < t + W; q++) if (p.notes[q].lane === lane && p.notes[q].j < 0 && p.notes[q].t > t - W) { n = p.notes[q]; break; }
   if (!n) {
@@ -227,6 +228,7 @@ function update(t) {
     while (p.head < p.notes.length && p.notes[p.head].j >= 0 && !p.notes[p.head].on && p.notes[p.head].t + p.notes[p.head].hold < t - 1) p.head++;
     if (p.mute && !p.notes.slice(p.head, p.head + 6).some(n => Math.abs(n.t - t) < 1.2)) { p.mute = false; leadMix(); }
   }
+  if (G.duel) { duelUpdate(t); if (mode !== 'play') return; }
   const b = G.boss;
   if (b) {
     for (const a of b.W) {
@@ -324,7 +326,7 @@ function draw(t, ms) {
   stage(beat, .45 + Math.max(...G.P.map(q => q.crowd)) / 100 * .6);
   if (G.boss) drawDuel(t, beat); else for (const q of G.P) drawHero(q, t);
   if (G.venue) pit(beat, .8);
-  if (G.boss) { const a = Math.min(1, Math.max(0, (t + 4 * G.beat + .5) / .5)); if (a > 0) { g.save(); road(G.P[0], t, ms, beat, p, a); g.restore(); } if (a < 1) versusCard(t); }
+  if (G.boss) { const a = Math.min(1, Math.max(0, (t + 4 * G.beat + .5) / .5)); if (a > 0) { g.save(); road(G.P[0], t, ms, beat, p, a); g.restore(); if (G.duel) drawTurn(t, p); } if (a < 1) versusCard(t); }
   else for (const q of G.P) road(q, t, ms, beat, p);
   overlay(t);
 }
@@ -357,7 +359,7 @@ function road(P, t, ms, beat, p, open = 1) {
   // notes, far to near
   let last = P.head; while (last < P.notes.length && P.notes[last].t < t + ah) last++;
   for (let i = last - 1; i >= P.head; i--) {
-    const n = P.notes[i], z = (n.t - t) / ah;
+    const n = P.notes[i], z = (n.t - t) / ah; if (n.hid && (n.j >= 0 || P.reveal !== n.r)) continue;
     if (n.hold && !n.held && (n.j < 0 || n.on || n.drop || n.j === 4)) {
       const a = Math.max(-.16, n.on ? 0 : z), b = Math.min(1, (n.t + n.hold - t) / ah), u = laneU(n.lane);
       if (b > a) {
@@ -422,7 +424,7 @@ function overlay(t) {
   g.textAlign = 'center'; const b = G.boss;
   if (b) {
     const e = $('de1').firstChild, fin = b.finT !== null; e.style.width = (fin ? Math.max(0, Math.min(1, (b.finT - t) / (b.finT - b.finFrom))) : b.hp / b.max) * 100 + '%'; e.style.background = fin ? '#ffd43a' : '#ff3b30';
-    const tx = fin && b.deadAt === null ? 'Finish the phrase!' : b.deadAt !== null ? 'Beaten' : BOSS[b.key].say; if ($('ds').textContent !== tx) $('ds').textContent = tx;
+    const tx = fin && b.deadAt === null ? 'Finish the phrase!' : b.deadAt !== null ? 'Beaten' : G.duel ? duelText() : BOSS[b.key].say; if ($('ds').textContent !== tx) $('ds').textContent = tx;
   }
   if (b && b.say && t - b.say.at < (b.say.long ? 3 : 1.8)) shout(b.say.text, w / 2, w < h * 1.15 ? h * .5 : h * .232, Math.min(28, w * .032), b.say.good ? '#7dff6a' : '#ffd43a');
   if (G.vs) { g.fillStyle = '#ffffff22'; g.fillRect(w / 2 - 1, h * .2, 2, h * .8); }
@@ -450,11 +452,11 @@ function show(id) { SCR.forEach(s => $(s).hidden = s !== id); $('hud').hidden = 
 let menuTicket = 0;
 async function begin(demo) {
   audio(); const mine = ++menuTicket; mode = 'load'; show('load');
-  const V = save.mode === 'boss' ? BOSS[save.boss].stage : run && run.venue;
-  try { await Promise.all([loadSong(save.song), art, V && venue(V), V && !IMG.v_crowd && img('v_crowd', 'img/v_crowd.webp'), save.mode === 'boss' && loadDuel(save.boss, save.hero)]); }
+  const V = facing() ? BOSS[save.boss].stage : run && run.venue;
+  try { await Promise.all([loadSong(save.song), art, V && venue(V), V && !IMG.v_crowd && img('v_crowd', 'img/v_crowd.webp'), facing() && loadDuel(save.boss, save.hero)]); }
   catch (e) { console.error(e); if (run) { openTour(run.i, run.leg); $('tstory').textContent = 'That song could not load. Try again.'; return; } mode = 'menu'; show('menu'); $('start').textContent = 'Could not load. Try again'; return; }
   if (mine !== menuTicket) return;
-  await ctx.resume(); dress(save.song); newGame(demo); $('hud').className = save.mode; if (G.boss) duelHud(); G.P.forEach(p => { counts(p); abilityHud(p); }); await Promise.all(G.P.map(p => dressHero(p.hero))); show(null); document.activeElement?.blur(); mode = 'play';
+  await ctx.resume(); dress(save.song); newGame(demo); $('hud').className = G.boss ? 'boss' : save.mode; if (G.boss) duelHud(); G.P.forEach(p => { counts(p); abilityHud(p); }); await Promise.all(G.P.map(p => dressHero(p.hero))); show(null); document.activeElement?.blur(); mode = 'play';
   $('quit').textContent = run ? 'Back to the map' : 'Song list'; runFrom(-4 * G.beat - (G.boss ? DUEL_LEAD : .4)); G.lastFrame = -99;
 }
 function skipIntro() { if (G && G.boss && G.now < -4 * G.beat - .6) { runFrom(-4 * G.beat - .4); G.lastFrame = -99; return true; } return false; }
@@ -469,18 +471,18 @@ function finish(failed) {
   $('grade').textContent = gr; $('rtitle').textContent = `${G.s.title}, ${p.D.name}${B ? (failed ? `: ${B.name} wins` : `: ${B.name} beaten`) : failed ? ': the crowd walked out' : G.demo ? ' (demo, not saved)' : best ? ': new best' : ''}`;
   $('rscore').textContent = sc.toLocaleString();
   const hn = p.notes.filter(n => n.hold).length;
-  $('rstat').innerHTML = [['Accuracy', a.toFixed(1) + '%'], ['Best streak', p.max], ['Holds kept', p.holds + ' of ' + hn], ['Stray keys', p.stray], ...(save.fx ? [['Boosts', p.boosts], ['Traps hit', p.sprung]] : []), ...(B ? [['Attacks cancelled', p.cancels], ['Attacks blocked', B.W.filter(x => x.done && !x.skip && x.notes.every(n => n.j >= 0 && n.j < 4)).length + ' of ' + B.W.filter(x => x.done && !x.skip).length]] : [])].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
+  $('rstat').innerHTML = [['Accuracy', a.toFixed(1) + '%'], ['Best streak', p.max], ...(G.duel ? [] : [['Holds kept', p.holds + ' of ' + hn]]), ['Stray keys', p.stray], ...(save.fx && !G.duel ? [['Boosts', p.boosts], ['Traps hit', p.sprung]] : []), ...(G.duel ? duelStats() : B ? [['Attacks cancelled', p.cancels], ['Attacks blocked', B.W.filter(x => x.done && !x.skip && x.notes.every(n => n.j >= 0 && n.j < 4)).length + ' of ' + B.W.filter(x => x.done && !x.skip).length]] : [])].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
   const m = Math.max(1, ...p.n);
   $('rbars').innerHTML = JUDGE.map((J, i) => `<div class="bar" style="--k:${J.col}"><span>${J.name}</span><i style="width:${Math.max(1, p.n[i] / m * 100)}%"></i><b>${p.n[i]}</b></div>`).join('');
   const T = run && !G.demo ? tourResult(p, !!failed, a) : null; $('tres').hidden = !T; $('tnext').hidden = !(T && T.next); $('tomenu').textContent = run ? 'Back to the map' : 'Song list'; $('again').className = T && T.next ? '' : 'go';
   if (T) { $('tres').innerHTML = `${starRow(T.got)}<div><h2>${T.head}</h2><p>${T.say}</p></div>`; $('tres').className = T.end ? 'end' : ''; if (T.next) { $('tnext').textContent = T.next[0]; $('tnext').onclick = T.next[1]; } }
-  showReward(reward([{ p, acc: a, failed: !!failed, boss: B && B.key }])); show('res'); hist();
+  showReward(reward([{ p, acc: a, failed: !!failed, boss: B && B.key, duel: !!G.duel }])); show('res'); hist();
   const d = [...p.devs].sort((x, y) => x - y), med = d.length ? Math.round(d[d.length >> 1] * 1000) : 0;
   $('rtime').textContent = d.length ? `${p.early} early, ${p.late} late. Typical hit: ${med === 0 ? 'dead on' : Math.abs(med) + ' ms ' + (med < 0 ? 'early' : 'late')}.` : 'No notes hit.';
   $('fix').hidden = G.demo || d.length < 30 || Math.abs(med) < 12; $('fix').textContent = `Shift sync by ${med} ms`; $('fix').onclick = () => { setOff(save.offset + med); $('fix').hidden = true; };
   $(T && T.next ? 'tnext' : 'again').focus();
 }
-const bestId = () => save.song + '-' + save.diff + (save.mode === 'boss' ? '-' + save.boss : '') + (save.fx ? '-fx' : '');
+const bestId = (k = save.song) => k + '-' + save.diff + (facing() ? '-' + save.boss : '') + (dueling() ? '-call' : save.fx ? '-fx' : '');
 function versus() {
   const [a, b] = G.P, x = total(a), y = total(b); $('sres').hidden = $('tres').hidden = $('tnext').hidden = true; $('again').className = 'go'; $('tomenu').textContent = 'Song list'; $('vres').hidden = false; if (!G.demo) save.duels = (save.duels || 0) + 1; showReward(reward([a, b].map((p, i) => ({ p, acc: accuracy(p), failed: false, won: i ? y > x : x > y })))); show('res'); $('fix').hidden = true;
   $('vwin').textContent = x === y ? 'Dead heat' : `Player ${x > y ? 1 : 2} wins${G.demo ? ' (demo)' : ''}`;
@@ -519,18 +521,18 @@ function paint() {
   if (!A) $('songs').innerHTML = '<div class="wall">' + GENRES.map((q, i) => `<button data-a="${i}" class="${q.songs.includes(save.song) ? 'cur' : ''}"><img src="${cover(q)}" alt="" width="800" height="800"><span><b>${q.name}</b><small>${q.songs.length} songs</small></span></button>`).join('') + '</div>';
   else $('songs').innerHTML = `<div class="album"><img src="${cover(A)}" alt="" width="800" height="800"><div><button data-back>← All albums</button><h2>${A.name}</h2><p>${A.songs.length} songs</p></div></div><div class="set" style="--c:${A.c}" role="group" aria-label="Setlist">` + A.songs.map((k, i) => {
     const s = songs.find(q => q.key === k); if (!s) return '';
-    const b = save.best[k + '-' + save.diff + (save.mode === 'boss' ? '-' + save.boss : '') + (save.fx ? '-fx' : '')], sec = Math.round(s.length);
-    return `<button data-s="${k}" aria-pressed="${k === save.song}"><i>${i + 1}</i><span><b>${s.title}</b><small>${/vocals/.test(s.style) ? 'With vocals, ' : ''}${s.charts[save.diff].length} notes${b && save.mode !== 'vs' ? `, best ${b.grade} ${b.score.toLocaleString()}` : ''}</small></span><em>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</em></button>`;
+    const b = save.best[bestId(k)], sec = Math.round(s.length);
+    return `<button data-s="${k}" aria-pressed="${k === save.song}"><i>${i + 1}</i><span><b>${s.title}</b><small>${/vocals/.test(s.style) ? 'With vocals, ' : ''}${dueling() ? DUELS[k].r.length + ' rounds' : s.charts[save.diff].length + ' notes'}${b && save.mode !== 'vs' ? `, best ${b.grade} ${b.score.toLocaleString()}` : ''}</small></span><em>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</em></button>`;
   }).join('') + '</div>';
   $('start').textContent = 'Play ' + song().title;
   const l = legNow(), F = frontier(l), n = allStars(); $('totour').style.backgroundImage = `linear-gradient(90deg,#1a0f24f2 30%,#1a0f2466),url(img/v_${TOUR[F].id}_base.jpg)`; $('totour').innerHTML = `<span><b>World Tour</b><small>${n ? (beaten(TOUR.length - 1, l) ? 'All three tours complete' : `${LEGS[l].name}, stop ${F + 1} of ${TOUR.length}: ${TOUR[F].city}`) + `, ${n} of ${maxStars} stars` : `Story mode: 3 tours, 10 cities, ${songs.length} songs, 10 bosses`}</small></span><em>${n ? 'Continue' : 'Start the tour'}</em>`;
-  heroCards(); segs('modes', { solo: 'Solo', boss: 'Boss', vs: '2 players' }, save.mode); segs('diffs', names(DIFF), save.diff); segs('diffs2', names(DIFF), save.diff2); segs('pads', { wasd: 'Arrows + WASD', dfjk: 'Arrows + DFJK' }, save.pad);
-  $('dl').textContent = save.mode === 'vs' ? `Player 1 (${PADS[save.pad].name})` : 'Difficulty'; $('p2').hidden = save.mode !== 'vs'; $('bossrow').hidden = save.mode !== 'boss';
+  heroCards(); segs('modes', { solo: 'Solo', boss: 'Boss', duel: 'Duel', vs: '2 players' }, save.mode); segs('diffs', names(DIFF), save.diff); segs('diffs2', names(DIFF), save.diff2); segs('pads', { wasd: 'Arrows + WASD', dfjk: 'Arrows + DFJK' }, save.pad);
+  $('dl').textContent = save.mode === 'vs' ? `Player 1 (${PADS[save.pad].name})` : 'Difficulty'; $('p2').hidden = save.mode !== 'vs'; $('bossrow').hidden = !facing(); $('fxrow').hidden = dueling();
   $('bosses').innerHTML = Object.entries(BOSS).map(([k, b]) => `<button data-v="${k}" aria-pressed="${k === save.boss}"><img src="img/${k}_a.webp" alt="" width="640" height="480">${b.name}</button>`).join('');
-  $('tip').textContent = save.mode === 'boss' ? `${BOSS[save.boss].name}: ${BOSS[save.boss].say.toLowerCase()}. Every hit does damage. Hit all the glowing notes to block an attack. Empty its bar, then finish the phrase. ${HEROES[save.hero].name}'s ${HEROES[save.hero].skill} can cancel an attack${HEROES[save.hero].foe === save.boss ? ', and this is their rival, so it charges faster' : ''}.` : save.mode === 'vs' ? 'Same keyboard, same song, highest score wins.' + (save.fx ? ' Every other gold note you hit sends a curse to your rival.' : '') : save.diff === 'expert' ? 'Expert has no arrows, the most notes and the tightest timing.' : '';
+  $('tip').textContent = dueling() ? `Call and response. ${BOSS[save.boss].name} plays a phrase and you play it back by ear. Then you improvise one it has to copy. The keys go from the lowest note on the left to the highest on the right, and you hear them before round one. ${DIFF[save.diff].name}: ${HELP[save.diff].say[0].toLowerCase() + HELP[save.diff].say.slice(1)}.` : save.mode === 'boss' ? `${BOSS[save.boss].name}: ${BOSS[save.boss].say.toLowerCase()}. Every hit does damage. Hit all the glowing notes to block an attack. Empty its bar, then finish the phrase. ${HEROES[save.hero].name}'s ${HEROES[save.hero].skill} can cancel an attack${HEROES[save.hero].foe === save.boss ? ', and this is their rival, so it charges faster' : ''}.` : save.mode === 'vs' ? 'Same keyboard, same song, highest score wins.' + (save.fx ? ' Every other gold note you hit sends a curse to your rival.' : '') : save.diff === 'expert' ? 'Expert has no arrows, the most notes and the tightest timing.' : '';
   for (const k of ['fx', 'fail', 'turbo']) { $(k).textContent = save[k] ? 'On' : 'Off'; $(k).setAttribute('aria-pressed', save[k]); }
   $('sp-').disabled = $('sp+').disabled = save.turbo; $('spv').textContent = speed().toFixed(1) + 'x'; $('ofv').textContent = save.offset + ' ms';
-  const c = PADS[save.pad].caps; $('keys').innerHTML = LANE.map((k, i) => `<b style="--k:${k}">${save.mode === 'vs' ? c[i] : ARW[i] + ' or ' + c[i]}</b>`).join('') + (save.mode === 'vs' ? '<span>Player 1</span>' + LANE.map((k, i) => `<b style="--k:${k}">${ARW[i]}</b>`).join('') + '<span>Player 2</span>' : '') + (save.fx ? '<span>Gold star: boost. Black mine with a red X: do not press.</span>' : `<span>Hold long tails. Space${save.mode === 'vs' ? ' (P1) or Enter (P2)' : ''} uses your ability. Esc pauses.</span>`);
+  const c = PADS[save.pad].caps; $('keys').innerHTML = LANE.map((k, i) => `<b style="--k:${k}">${save.mode === 'vs' ? c[i] : ARW[i] + ' or ' + c[i]}</b>`).join('') + (save.mode === 'vs' ? '<span>Player 1</span>' + LANE.map((k, i) => `<b style="--k:${k}">${ARW[i]}</b>`).join('') + '<span>Player 2</span>' : '') + (save.fx && !dueling() ? '<span>Gold star: boost. Black mine with a red X: do not press.</span>' : `<span>Hold long tails. Space${save.mode === 'vs' ? ' (P1) or Enter (P2)' : ''} uses your ability. Esc pauses.</span>`);
 }
 const seg = (id, key) => $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; save[key] = b.dataset.v; store(); paint(); $(id).querySelector('[aria-pressed=true]').focus(); };
 seg('modes', 'mode'); seg('diffs', 'diff'); seg('diffs2', 'diff2'); seg('pads', 'pad'); seg('bosses', 'boss');
@@ -579,5 +581,5 @@ addEventListener('blur', pause); document.addEventListener('visibilitychange', (
 // ---------- start
 bindHeroes(); bindTour();
 document.fonts?.load('20px "Dela Gothic One"');
-fetch('songs.json').then(r => r.json()).then(async s => { const rank = GENRES.flatMap(q => q.songs); songs = s.sort((a, b) => rank.indexOf(a.key) - rank.indexOf(b.key)); if (!song()) save.song = s[0].key; if (!DIFF[save.diff]) save.diff = 'easy'; if (!PADS[save.pad]) save.pad = 'wasd'; paint(); $('start').focus(); await art; dress(save.song); });
+Promise.all(['songs.json', 'duels.json'].map(f => fetch(f).then(r => r.json()))).then(async ([s, d]) => { DUELS = d; const rank = GENRES.flatMap(q => q.songs); songs = s.sort((a, b) => rank.indexOf(a.key) - rank.indexOf(b.key)); if (!song()) save.song = s[0].key; if (!DIFF[save.diff]) save.diff = 'easy'; if (!PADS[save.pad]) save.pad = 'wasd'; paint(); $('start').focus(); await art; dress(save.song); });
 requestAnimationFrame(frame);

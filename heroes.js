@@ -53,6 +53,7 @@ const GEAR = {
 for (const x of Object.values(GEAR)) if (x.need) x.ok = a => { const [n, of] = x.need(a); return n >= of; };
 const PERK = { charge: 'ability charge', dmg: 'boss damage', guard: 'less energy lost', xp: 'XP' };
 const BADGES = {
+  ear: { name: 'Golden ear', mark: '♪', how: 'Win a duel on Very Hard or Expert', ok: r => r.duel && !r.failed && VERY.includes(r.p.diff) },
   gig: { name: 'First gig', mark: '1', how: 'Finish a song', ok: r => !r.failed }, sharp: { name: 'Sharp', mark: '90', how: 'Reach 90% accuracy', ok: r => !r.failed && r.acc >= 90 },
   clean: { name: 'Clean sheet', mark: '0', how: 'Finish without a miss', ok: r => !r.failed && r.p.n[4] === 0 }, run: { name: 'On fire', mark: '100', how: 'Hit a streak of 100', ok: r => r.p.max >= 100 },
   hard: { name: 'Hard headliner', mark: 'H', how: 'Finish on Hard', ok: r => !r.failed && r.p.diff === 'hard' }, vhard: { name: 'Very Hard headliner', mark: 'VH', how: 'Finish on Very Hard', ok: r => !r.failed && r.p.diff === 'vhard' },
@@ -124,7 +125,7 @@ function useAbility(i) {
   const p = G && G.P[i]; if (mode !== 'play' || !p || p.charge < 100 || G.now < 0) return;
   const H = HEROES[p.hero], w_ = power(p.lvl), b = G.boss && G.boss.finT === null ? G.boss : null; p.charge = 0; p.cast = G.now;
   for (const k of BAD) p.eff[k] = 0;
-  if (b) { const a = b.W.find(x => !x.done); if (a && a.told) cancelAttack(a, p, `${H.skill}! Attack cancelled`); else { p.ward++; b.say = { text: `${H.skill}! The next attack will be cancelled`, good: true, at: G.now, long: true }; } }
+  if (b) { const a = b.W.find(x => !x.done); if (a && a.told) cancelAttack(a, p, `${H.skill}! Attack cancelled`); else { p.ward++; if (G.duel) p.reveal = nextAnswer(); b.say = { text: G.duel ? `${H.skill}! Your answer is shown on the highway` : `${H.skill}! The next attack will be cancelled`, good: true, at: G.now, long: true }; } }
   else p.ward = 1;
   if (p.hero === 'nova') { give(p, 'shield'); p.shield = Math.round(3 * w_); }
   if (p.hero === 'riff') { if (b) hurtBoss(b.max * .12 * w_); else p.score += 1500 * w_; }

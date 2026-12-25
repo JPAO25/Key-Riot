@@ -47,7 +47,7 @@ function drawDuel(t, beat) {
   drawHeroAt(p, t, -slide);
   const hit = calm ? 0 : Math.max(0, 1 - (t - b.hurt) * 7), lunge = atk && !calm ? Math.sin(Math.min(1, hitAt / .6) * Math.PI) * s * .05 : 0;
   g.save(); if (dead || reel) { g.translate(f.rx, f.feet); g.rotate(dead * dead * 1.35 + (reel && !calm ? Math.sin(t * 5) * .05 : 0)); g.translate(-f.rx, -f.feet); }
-  drawFull(b.key, atk ? 5 : dead || t < -4 * G.beat - .2 ? 2 : wave(beat * 2 * (mad ? 2 : 1)), f.rx + slide + Math.sin(t * 60) * hit * s * .008, f.feet - lunge, s, 1 - dead * dead, hit * .22); g.restore();
+  drawFull(b.key, atk ? 5 : dead || t < -4 * G.beat - .2 ? 2 : G.duel && b.finT === null ? bossPick(t, b) : wave(beat * 2 * (mad ? 2 : 1)), f.rx + slide + Math.sin(t * 60) * hit * s * .008, f.feet - lunge, s, 1 - dead * dead, hit * .22); g.restore();
   bolts(t, f, b, H);
 }
 function drawHeroAt(p, t, dx) { g.save(); g.translate(dx, 0); drawHero(p, t); g.restore(); }

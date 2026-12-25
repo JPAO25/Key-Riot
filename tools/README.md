@@ -30,6 +30,7 @@ python3 songs4.py       # the four Hawaiian reggae songs, Glitter Bomb, Solar Dr
 python3 songs5.py  # the 30 World Tour songs: two more for each first album, and all of country, jazz, Latin, arcade and orchestral
 python3 songs6.py  # thirty more, three for each album
 python3 build_songs.py  # merge the charts into ../songs.json, in album order
+python3 duels.py        # write the duel phrases for every song to ../duels.json (or name the songs to redo)
 python3 check_sync.py   # measure how closely the finished audio matches the charts
 ```
 
@@ -39,6 +40,7 @@ python3 check_sync.py   # measure how closely the finished audio matches the cha
 - `songs3.py` is a library of island instruments used by `songs4.py`. The first versions of three reggae songs are still in it, unused.
 - `songs5.py` describes each song as chords, melody and band, and has the extra instruments (pedal steel, trumpet, accordion, koto, strings and more).
 - `songs6.py` uses the same notation as `songs5.py` for thirty more songs.
+- `duels.py` picks four notes that fit each song's backing track, and cuts phrases out of its tune on five difficulties. It reads the finished audio and charts, so run it last.
 - `sing.py` turns spoken syllables into sung notes.
 
 Each song is written once, as a score. The audio and the note charts both come from it, which is why they line up. Rebuilding gives the same charts; a few tracks differ very slightly in their drum noise.

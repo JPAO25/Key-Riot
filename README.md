@@ -32,8 +32,9 @@ In 2-player mode, Player 1 uses WASD or DFJK and Player 2 uses the arrows. If th
 - Easy, Medium, Hard, Very Hard, and a colour-only Expert
 - **World Tour**, a story mode: ten cities, each with its own stage, gigs and a boss, played as three tours that get harder. The Club Tour is for any difficulty. The Arena Tour brings new songs and tougher bosses, on Medium or higher. The Stadium Tour is ten face-offs on Hard or higher, with a song the boss picks. There are 258 stars to collect
 - Boss fights staged as a band face-off: your hero and band against the boss and theirs, with ten bosses and ten attacks
+- **Call and response duels** on every song, against any boss: it plays a phrase, you play it back by ear, then you improvise one it has to copy. Easy and Medium light up the keys as the boss plays; Expert leaves you only your ears
 - Solo and 2-player versus on one keyboard
-- Five heroes with levels, 35 pieces of unlockable gear (14 of them hard to earn), 23 badges each, and abilities that cancel boss attacks
+- Five heroes with levels, 35 pieces of unlockable gear (14 of them hard to earn), 24 badges each, and abilities that cancel boss attacks
 - Optional effects: boosts and traps
 
 Progress is saved in the browser's local storage.
@@ -48,8 +49,10 @@ Progress is saved in the browser's local storage.
 | `heroes.js` | Heroes, gear, badges, XP, abilities and the Character menu |
 | `tour.js` | World Tour stops, story, map, stars and unlocking. Songs added to an album in `tables.js` join the Arena Tour by themselves |
 | `duel.js` | The boss face-off scene: both bands, spotlights, attacks |
+| `answer.js` | Call and response duels: turns, the four playable notes, judging your solo, and the turn display |
 | `game.js` | Audio clock, judging, scoring, drawing, input |
 | `songs.json` | Song details, note charts and lyrics |
+| `duels.json` | Four notes and a set of phrases for each song, made by `tools/duels.py` |
 | `audio/` | Two MP3 stems per song: `-back` and `-lead` (the lead ducks when you miss) |
 | `img/` | Stage, notes, heroes, bosses and covers, rendered in Blender |
 | `tools/` | The Python scripts that make the songs, charts and Blender art; see [tools/README.md](tools/README.md) |
