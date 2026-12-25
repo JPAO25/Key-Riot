@@ -368,7 +368,7 @@ def render(fn):
         x=np.clip(x,-.97,.97);x[:,:int(.45*SR)]=0
         i=int(CLICK*SR);x[:,i:i+24]=.9
         wavfile.write(HERE+f'build/{s.key}_{name}.wav',SR,(x.T*32767).astype(np.int16))
-        subprocess.run(['ffmpeg','-y','-loglevel','error','-i',HERE+f'build/{s.key}_{name}.wav','-b:a',os.environ.get('RATE','160k'),HERE+f'../audio/{s.key}-{name}.mp3'],check=True)
+        subprocess.run(['ffmpeg','-y','-loglevel','error','-i',HERE+f'build/{s.key}_{name}.wav','-b:a',os.environ.get('RATE') or ('112k' if name=='lead' else '128k'),HERE+f'../audio/{s.key}-{name}.mp3'],check=True)
     c=chart(s);dur=s.bars*16*s.st
     for d,v in c.items(): print(' ',d,len(v),'%.2f/s'%(len(v)/dur),'lanes',np.bincount([x[1] for x in v]),'holds',sum(x[2]>0 for x in v),'min gap %.3f'%min([b[0]-a[0] for a,b in zip(v,v[1:]) if b[0]>a[0]]))
     return (dict(key=s.key,title=s.title,style=s.style,bpm=s.bpm,length=round(dur+2.5,2),end=round(dur,3),charts=c,lyrics=s.lyr))

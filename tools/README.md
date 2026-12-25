@@ -27,8 +27,8 @@ Work files go in `build/`, which git ignores.
 python3 music.py        # Midnight Arcade, Voltage Riot, Rooftop Rain
 python3 songs2.py       # Hold the Light, Sunday Strut, Night Courier, Marble Floors, Iron Overture
 python3 songs4.py       # the four Hawaiian reggae songs, Glitter Bomb, Solar Drift, Thunder Alley, Corner Store
-RATE=128k python3 songs5.py  # the 30 World Tour songs: two more for each first album, and all of country, jazz, Latin, arcade and orchestral
-RATE=128k python3 songs6.py  # thirty more, three for each album
+python3 songs5.py  # the 30 World Tour songs: two more for each first album, and all of country, jazz, Latin, arcade and orchestral
+python3 songs6.py  # thirty more, three for each album
 python3 build_songs.py  # merge the charts into ../songs.json, in album order
 python3 check_sync.py   # measure how closely the finished audio matches the charts
 ```
@@ -68,3 +68,5 @@ Rendering is on the CPU. On two cores, a hero takes about 10 minutes, plus 5 for
 - `pack_icons.py` bundles the small pictures in `icons/` into `../icons.js`. The two packing scripts above run it for you.
 - `gear2.py` adds the World Tour gear, and `venues.py` builds the ten stages.
 - `shapes.py` has helpers for the badge.
+
+Backing tracks are saved at 128k and lead tracks at 112k. That keeps the whole game under 256 MiB, the most the playable page can hold. Set `RATE` to use one bitrate for both.
