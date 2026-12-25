@@ -327,7 +327,7 @@ def drop(l):
     for o in list(l):kill(o)
 HATS=['','g_cap','g_phones','g_straw','g_horn','g_disco','g_antenna','g_crown'];FACE=['f_star','f_visor','f_pixel'];INST=['i_start','i_uke','i_mic','i_keytar','i_flame','i_boom'];BACK=['b_cape','b_speakers','b_wings','b_kraken','b_gears']
 BODYO=list(OBJ);HAIRO=[];sz,sp=700,26
-MODE=dict(i_start='strum',i_flame='strum',i_uke='strum',i_keytar='keys',i_boom='tap',i_mic='grip')
+exec(open(HERE+'gear2.py').read());MODE=dict(i_coffin='strum',i_katana='strum',i_violin='strum',i_gold='strum',i_start='strum',i_flame='strum',i_uke='strum',i_keytar='keys',i_boom='tap',i_mic='grip')
 class Mover:
     """Moves the forearms and hands of the finished, dressed figure. Cloth follows the skin beneath it."""
     def __init__(s):
@@ -395,11 +395,11 @@ def rects(M_):
 def crop(path,r):
     S.render.use_border=S.render.use_crop_to_border=True;S.render.border_min_x=r[0]/700;S.render.border_max_x=r[2]/700;S.render.border_min_y=1-r[3]/700;S.render.border_max_y=1-r[1]/700;render(path,700,700,sp);S.render.use_border=False
 if ARG and ARG[0]=='anim':
-    AN=OUT+'anim/';os.makedirs(AN,exist_ok=True);n0=len(OBJ);HAIR(None,tuple(OVER));HAIRO=OBJ[n0:];M_=Mover();RC=rects(M_);json.dump(RC,open(AN+K+'.json','w'));print(K,RC)
-    only=ARG[1:]
+    AN=OUT+'anim/';os.makedirs(AN,exist_ok=True);n0=len(OBJ);HAIR(None,tuple(OVER));HAIRO=OBJ[n0:];M_=Mover();RC=rects(M_);only=ARG[1:];BN=K+'_new' if only else K   # poses for later instruments keep their own crop
+    json.dump(RC,open(AN+BN+'.json','w'));print(K,RC)
     for mode in(['strum'] if only else ['strum','keys','tap','grip']):
-        for i,t in enumerate(RF):M_.pose(**right(mode,t));crop(AN+f'{K}_body_{mode}_{i}.png',RC[0])
-    for i,(a,b) in enumerate(LF):M_.pose(slot=a,press=b);crop(AN+f'{K}_body_L_{i}.png',RC[1])
+        for i,t in enumerate(RF):M_.pose(**right(mode,t));crop(AN+f'{BN}_body_{mode}_{i}.png',RC[0])
+    for i,(a,b) in enumerate(LF):M_.pose(slot=a,press=b);crop(AN+f'{BN}_body_L_{i}.png',RC[1])
     hold(True)
     for g in(only or INST):
         q=inst(g)
@@ -414,6 +414,20 @@ elif ARG and ARG[0]=='test':
     if ARG[4]!='-':back(ARG[4])
     render(OUT+f'test_{K}.png',sz,sz,sp)
     c=P.hw(np.array([0,-.02,.03]));look((c[0]+.05,-3,c[2]+.02),(c[0],0,c[2]-.05),190);render(OUT+f'face_{K}.png',560,560,28)
+elif ARG and ARG[0]=='new':                                  # only the later, harder gear
+    if ARG[1:]:HATS2,FACE2,INST2,BACK2=[[g for g in L if g in ARG[1:]] for L in(HATS2,FACE2,INST2,BACK2)]   # or just the named pieces
+    n1=len(OBJ);HF=None
+    for g in HATS2:
+        fl=None if g in('g_halo','g_plume') else (lambda h:h[...,2]*0+.075)
+        if (fl is None)!=HF:drop(HAIRO);n1=len(OBJ);HAIR(fl,tuple(OVER));HAIRO=OBJ[n1:];HF=fl is None
+        q=head_gear(g);render(OUT+f'{K}_{g}.png',sz,sz,sp);drop(q)
+    hold(True)
+    for g in FACE2:q=face_gear(g);render(OUT+f'{K}_{g}.png',sz,sz,sp);drop(q)
+    for g in INST2:q=inst(g);render(OUT+f'{K}_{g}.png',sz,sz,sp);drop(q)
+    hold(False);vis(BODYO+HAIRO,False)
+    for g in BACK2:q=back(g);render(OUT+f'{K}_{g}.png',sz,sz,sp);drop(q)
+    if K=='riff':
+        for g in HATS2+FACE2+INST2:q=(head_gear if g[0]=='g' else face_gear if g[0]=='f' else inst)(g);[setattr(o,'hide_render',True) for o in q if g[0]=='i' and o.data and getattr(o.data,'extrude',0)==.020];render(OUT+f'thumb_{g}.png',1100 if g[0]!='i' else sz,1100 if g[0]!='i' else sz,24);drop(q)
 else:
     for g in HATS:
         fl=None if g in('','g_phones','g_antenna') else (lambda h:h[...,2]*0+.075)

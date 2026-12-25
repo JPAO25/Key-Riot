@@ -1,11 +1,14 @@
 import os;HERE=os.path.dirname(os.path.abspath(__file__))+'/';os.makedirs(HERE+'build/people/anim',exist_ok=True)
-# Album covers: each genre's hero on location. usage: album.py island|pop|electro|rock|hip [size samples]
+# Album covers: each genre's hero on location. usage: album.py island|pop|electro|rock|hip|country|jazz|latin|arcade|orch [size samples]
 import sys
 NAME=sys.argv[1];SZ=int(sys.argv[2]) if len(sys.argv)>2 else 900;SM=int(sys.argv[3]) if len(sys.argv)>3 else 64
-WHO=dict(island='koa',pop='dazzle',electro='nova',rock='riff',hip='scratch')[NAME]
+WHO=dict(island='koa',pop='dazzle',electro='nova',rock='riff',hip='scratch',country='riff',jazz='dazzle',latin='scratch',arcade='nova',orch='koa')[NAME]
 sys.argv=['x',WHO,'cover'];exec(open(HERE+'cast.py').read().split("# ---------- render plan")[0])
 for o in [o for o in S.objects if o.type=='LIGHT']:bpy.data.objects.remove(o)
-HAIR(None,tuple(OVER));inst(dict(island='i_uke',pop='i_mic',electro='i_keytar',rock='i_flame',hip='i_boom')[NAME])
+exec(open(HERE+'gear2.py').read());HAT_=dict(country='g_straw',latin='g_sombrero').get(NAME);HAIR((lambda h:h[...,2]*0+.075) if HAT_ else None,tuple(OVER))
+if HAT_:head_gear(HAT_)
+if NAME=='latin':axe('calavera')
+else:inst(dict(island='i_uke',pop='i_mic',electro='i_keytar',rock='i_flame',hip='i_boom',country='i_start',jazz='i_mic',arcade='i_katana',orch='i_violin')[NAME])
 if NAME=='electro':face_gear('f_visor')
 if NAME=='hip':head_gear('g_phones')
 S.render.film_transparent=False;S.render.image_settings.color_mode='RGB';random.seed(7)
@@ -111,4 +114,8 @@ if NAME=='hip':
     random.seed(9)
     for _ in range(420):x,y,z=random.uniform(-2.2,2.2),random.uniform(-1.4,4),random.uniform(-.2,3);cyl((x,y,z),(x-.012,y,z-random.uniform(.05,.12)),.0008,.0008,m,4)
     light((-1.6,-2.8,2.3),130,1.,(1,.88,.76),T);light((1.8,1.3,2.2),290,.6,(1,.6,.16),T);light((-1.8,1.3,2.),260,.6,(.3,.4,1),T);shot(.12)
-S.cycles.max_bounces=5;render(HERE+f'build/a_{NAME}{"" if SZ>=700 else "_t"}.png',SZ,SZ,SM);print(NAME,'ok')
+TOUR=dict(country=('nashville',2.6,(1,.86,.66),(1,.42,.14),(1,.70,.30)),jazz=('neworleans',2.2,(1,.86,.8),(.55,.18,1),(1,.62,.18)),latin=('mexico',2.4,(1,.86,.74),(1,.16,.45),(1,.55,.14)),arcade=('tokyo',2.4,(1,.9,.95),(1,.10,.42),(.1,.6,1)),orch=('vienna',2.6,(1,.92,.82),(1,.72,.34),(1,.2,.14)))
+if NAME in TOUR:                                                 # these stand on their album's World Tour stage
+    BACKDROP,COVER_Y,c0,c1,c2=TOUR[NAME];k_=k;exec(open(HERE+'venues.py').read());k=k_;bg('#20182c',.5);T=(0,0,1.3*k)
+    light((-1.6,-2.8,2.4),190,1.,c0,T);light((1.8,1.3,2.2),300,.6,c1,T);light((-1.8,1.3,1.9),280,.6,c2,T);shot(.12,dist=3.4,lens=78,f=2.4,low=.10)
+S.cycles.transparent_max_bounces=24;S.cycles.max_bounces=5;render(HERE+f'build/a_{NAME}{"" if SZ>=700 else "_t"}.png',SZ,SZ,SM);print(NAME,'ok')

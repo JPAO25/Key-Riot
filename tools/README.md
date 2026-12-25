@@ -27,14 +27,16 @@ Work files go in `build/`, which git ignores.
 python3 music.py        # Midnight Arcade, Voltage Riot, Rooftop Rain
 python3 songs2.py       # Hold the Light, Sunday Strut, Night Courier, Marble Floors, Iron Overture
 python3 songs4.py       # the four Hawaiian reggae songs, Glitter Bomb, Solar Drift, Thunder Alley, Corner Store
+RATE=128k python3 songs5.py  # the 30 World Tour songs: two more for each first album, and all of country, jazz, Latin, arcade and orchestral
 python3 build_songs.py  # merge the charts into ../songs.json, in album order
 python3 check_sync.py   # measure how closely the finished audio matches the charts
 ```
 
-`songs2.py` and `songs4.py` also take names, such as `python3 songs4.py corner solar`. Set `CHARTS=1` to skip writing audio.
+`songs2.py`, `songs4.py` and `songs5.py` also take names, such as `python3 songs4.py corner solar`. Set `CHARTS=1` to skip writing audio.
 
 - `music.py` holds the synthesizers, drums, mixing and the code that turns a score into five difficulty charts.
 - `songs3.py` is a library of island instruments used by `songs4.py`. The first versions of three reggae songs are still in it, unused.
+- `songs5.py` describes each song as chords, melody and band, and has the extra instruments (pedal steel, trumpet, accordion, koto, strings and more).
 - `sing.py` turns spoken syllables into sung notes.
 
 Each song is written once, as a score. The audio and the note charts both come from it, which is why they line up. Rebuilding gives the same charts; a few tracks differ very slightly in their drum noise.
@@ -44,12 +46,15 @@ Each song is written once, as a score. The audio and the note charts both come f
 ```sh
 python3 stage.py .8334 18 all   # stage, light layers and crowd
 python3 logo.py && python3 notes.py && python3 badge.py
-python3 album.py pop 800 56     # covers: island, pop, electro, rock, hip
+python3 album.py pop 800 56     # covers: island, pop, electro, rock, hip, country, jazz, latin, arcade, orch
+python3 venues.py paris 1 40    # a tour stage: honolulu, nashville, neworleans, mexico, newyork, london, paris, berlin, tokyo, vienna; or crowd
 ./pack_stage.sh                 # convert all of the above into ../img
 
 python3 cast.py nova            # a hero with every item: nova, riff, koa, dazzle, scratch
 python3 cast.py nova anim       # the same hero's strumming and fretting poses
-python3 villain.py woof a       # a boss: woof, kraken, tick, disco, static; a = calm, b = attacking
+python3 cast.py nova new        # only the 14 pieces in gear2.py
+python3 villain.py woof a       # a boss portrait: a = calm, b = attacking
+python3 villain.py woof play    # the same boss full length, strumming their own instrument (solo = the big pose)
 python3 pack.py                 # build the hero, gear and boss images in ../img
 ```
 
@@ -58,4 +63,5 @@ Rendering is on the CPU. On two cores, a hero takes about 10 minutes, plus 5 for
 - `human.py` loads the base mesh, shapes it, and poses its skeleton.
 - `hero3d.py` has skin, hair and eye materials; `perf.py` adds hair, beards and simulated clothing.
 - `cast.py` defines the five heroes, their outfits and all the gear. `villain.py` does the same for the bosses.
+- `gear2.py` adds the World Tour gear, and `venues.py` builds the ten stages.
 - `shapes.py` has helpers for the badge.

@@ -43,7 +43,7 @@ function align(buf) {
 }
 async function loadSong(key) {
   if (buffers[key]) return buffers[key];
-  let got = 0; const total = 4.5e6;
+  let got = 0; const total = 3.8e6;
   const part = n => { got += n; $('lmsg').textContent = (got / 1e6).toFixed(1) + ' MB of about ' + (total / 1e6) + ' MB'; };
   const raw = await Promise.all(['back', 'lead'].map(p => getBytes(`audio/${key}-${p}.mp3`, part)));
   $('lmsg').textContent = 'Tuning up';
@@ -108,15 +108,15 @@ function sprinkle(p, s, seed) {
 function newGame(demo) {
   const s = song(), beat = 60 / s.bpm, vs = save.mode === 'vs', P = [player(0, s, save.diff)]; if (vs) P.push(player(1, s, save.diff2));
   if (save.fx) P.forEach((p, i) => sprinkle(p, s, s.bpm * 7 + (vs && save.diff === save.diff2 ? 0 : i)));
-  G = { s, demo, beat, vs, P, T0: 0, src: [], now: -9, mute: false, lastFrame: 0, boss: null };
+  G = { s, demo, beat, vs, P, venue: save.mode === 'boss' ? BOSS[save.boss].stage : run ? run.venue : null, T0: 0, src: [], now: -9, mute: false, lastFrame: 0, boss: null };
   P.forEach((p, i) => equip(p, i ? save.hero2 : save.hero, save.mode === 'boss' ? save.boss : null, p.notes.length));
   if (save.mode === 'boss') {
-    const B = BOSS[save.boss], bar = 4 * beat, step = Math.round(15 / bar) * bar, W = [];
+    const B = run ? { ...BOSS[save.boss], hp: TOUR[run.i].hp, hit: TOUR[run.i].hit } : BOSS[save.boss], bar = 4 * beat, step = Math.round(15 / bar) * bar, W = [];
     for (let t = step; t < s.end - 4; t += step) {        // two bars of glowing notes, then the attack lands
       const g_ = P[0].notes.filter(n => n.t >= t - 2 * bar - .01 && n.t < t - .01); if (g_.length < 3) continue;
       const w_ = { t, from: t - 2 * bar, notes: g_, atk: B.atk[W.length % B.atk.length], done: false }; g_.forEach(n => n.guard = w_); W.push(w_);
     }
-    G.boss = { ...B, key: save.boss, max: P[0].notes.length * B.hp, hp: P[0].notes.length * B.hp, W, hurt: -9, act: -9, say: null, deadAt: null, finT: null };
+    G.boss = { ...B, key: save.boss, max: P[0].notes.length * B.hp, hp: P[0].notes.length * B.hp, W, bolts: [], hurt: -99, act: -99, say: null, deadAt: null, finT: null };
   }
 }
 function runFrom(p) {
@@ -144,7 +144,7 @@ function give(p, k, from) {
 }
 const leadMix = () => lead(!G.P.every(p => p.mute));
 function hurtBoss(x) {
-  const b = G.boss; if (!b || b.finT !== null) return; b.hp = Math.max(0, b.hp - x); b.hurt = G.now; if (b.hp <= 0) finale();
+  const b = G.boss; if (!b || b.finT !== null) return; b.hp = Math.max(0, b.hp - x); if (x > b.max * .04) b.bolts.push({ at: G.now, big: true }); b.hurt = G.now; if (b.hp <= 0) finale();
 }
 // The boss is beaten, but the music isn't over: play on to the end of the phrase and land the last hit on its downbeat.
 function finale() {
@@ -183,6 +183,7 @@ function judge(p, note, j, dt) {
       if (G.vs && p.boosts % 2) { const k = BAD[(p.boosts * 5 + note.lane) % BAD.length]; give(G.P[1 - p.i], k, 'Sent to you'); p.note = { text: 'You sent ' + EFF[k].name.toLowerCase(), good: true, at: G.now }; }
       else give(p, note.boost);
     }
+    if (G.boss && G.boss.bolts.length < 8) G.boss.bolts.push({ at: G.now });
     hurtBoss(J.acc * (1 + .1 * (mult(p) - 1)) * (has(p, 'double') ? 1.5 : 1) * p.dmg);
   }
   leadMix(); p.word = { j, dt, at: G.now, saved };
@@ -248,6 +249,7 @@ const total = p => Math.round(p.score + p.bonus);
 $('counts').innerHTML = JUDGE.map(J => `<dt style="--k:${J.col}">${J.name}</dt><dd id="n-${J.id}">0</dd>`).join('') +
   '<dt style="--k:#8d7f96">Early</dt><dd id="n-early">0</dd><dt style="--k:#8d7f96">Late</dt><dd id="n-late">0</dd><dt style="--k:#8d7f96">Stray keys</dt><dd id="n-stray">0</dd>';
 function counts(p = G.P[0]) {
+  if (G.boss) { $('dm').textContent = `${mult(p)}x, streak ${p.streak}, ${accuracy(p).toFixed(1)}%`; const e = $('de0').firstChild; e.style.width = p.crowd + '%'; e.style.background = p.crowd > 60 ? '#58e04a' : p.crowd > 28 ? '#ffd43a' : '#ff5a4d'; return; }
   if (G.vs) { $('vm' + p.i).textContent = `${mult(p)}x, streak ${p.streak}, ${accuracy(p).toFixed(1)}%`; $('vc' + p.i).innerHTML = JUDGE.map((J, i) => `<b style="color:${J.col}" title="${J.name}">${p.n[i]}</b>`).join(''); return; }
   JUDGE.forEach((J, i) => $('n-' + J.id).textContent = p.n[i]);
   $('n-early').textContent = p.early; $('n-late').textContent = p.late; $('n-stray').textContent = p.stray;
@@ -266,16 +268,16 @@ addEventListener('resize', size); size();
 const HK = .8, FAR = 1 / (1 + HK);
 let geo = {};
 function layout(p) {
-  const vs = G && G.vs && mode !== 'menu', top = G && G.boss ? h * .3 : vs ? Math.min(h * .2, 170) : h * .1, hit = h * .8;
-  const hw = vs ? Math.min(w * .215, h * .33) : Math.min(w * .46, h * .35, 380), cx = vs ? w * (p && p.i ? .75 : .25) : w / 2;
+  const duel = G && G.boss && mode !== 'menu', vs = G && G.vs && mode !== 'menu', top = duel ? (w < h * 1.15 ? h * .47 : h * .2) : vs ? Math.min(h * .2, 170) : h * .1, hit = h * .8;
+  const hw = duel ? Math.min(w * .44, h * .33, w >= h * 1.15 ? w * .2 : 1e9, 370) : vs ? Math.min(w * .215, h * .33) : Math.min(w * .46, h * .35, 380), cx = vs ? w * (p && p.i ? .75 : .25) : w / 2;
   geo = { hw, lw: hw / 2, cx, hit, hor: (top - hit * FAR) / (1 - FAR), sway: 0 };
 }
 const S = z => 1 / (1 + HK * Math.max(z, -.16));
 const Y = s => geo.hor + (geo.hit - geo.hor) * s;
-const X = (u, s) => geo.cx + u * geo.hw * s + (geo.sway ? Math.sin(s * 9 + geo.sway) * geo.hw * .2 * (1 - s) * 2 : 0);
+const X = (u, s) => geo.cx + u * geo.hw * s + (geo.cut ? (Math.floor(s * 7 + geo.cut) % 2 ? 1 : -1) * geo.hw * .17 * (1 - s) * 1.6 : 0) + (geo.sway ? Math.sin(s * 9 + geo.sway) * geo.hw * .2 * (1 - s) * 2 : 0);
 const laneU = l => (l - 1.5) / 2;
 function quad(u0, u1, s0, s1) {
-  g.beginPath(); const N = geo.sway ? 10 : 1;
+  g.beginPath(); const N = geo.sway ? 10 : geo.cut ? 40 : 1;
   for (let i = 0; i <= N; i++) { const s = s0 + (s1 - s0) * i / N; g.lineTo(X(u0, s), Y(s)); }
   for (let i = N; i >= 0; i--) { const s = s0 + (s1 - s0) * i / N; g.lineTo(X(u1, s), Y(s)); }
   g.closePath();
@@ -292,6 +294,7 @@ function glow(l, s, col, a) {
 function shout(text, x, y, px, col, a = 1) { g.globalAlpha = a; g.font = `${px}px "Dela Gothic One",sans-serif`; g.lineWidth = px * .2; g.lineJoin = 'round'; g.strokeStyle = '#0a0610'; g.fillStyle = col; g.strokeText(text, x, y); g.fillText(text, x, y); g.globalAlpha = 1; }
 function stage(beat, power) {
   const f = beat - Math.floor(beat), p = calm ? .5 : Math.exp(-f * 3.2), even = Math.floor(beat) % 2 === 0;
+  const V = venueNow(); if (V && V.base) return venueStage(V, p, even, beat, power);
   const r = Math.max(w / 1600, h / 900) * 1.06, W_ = 1600 * r, H = 900 * r, x = (w - W_) / 2, y = Math.min(0, (h - H) / 2 - h * .02);
   g.globalAlpha = 1; g.fillStyle = '#050308'; g.fillRect(0, 0, w, h);
   if (IMG.base) g.drawImage(IMG.base, x, y, W_, H);
@@ -301,18 +304,30 @@ function stage(beat, power) {
   g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
   if (IMG.crowd) { const b = calm ? 0 : Math.abs(Math.sin(beat * Math.PI)) * h * .014 * power; g.drawImage(IMG.crowd, x, y + h * .035 - b, W_, H); }
 }
+// Tour stages: the deck sits at 78% of the picture, so line that up with the players' feet.
+const venueNow = () => { const k = G && G.venue && mode !== 'menu' ? G.venue : null; return k && VEN[k] && VEN[k].now; };
+function venueStage(V, p, even, beat, power) {
+  const slim = G.boss && w < h * 1.15, deck = slim ? h * .47 : h * .955, r = Math.max(w / 1600, (slim ? h * .5 : h) / 900 * 1.2), W_ = 1600 * r, H = 900 * r, x = (w - W_) / 2, y = Math.min(0, deck - H * .782);
+  const L = { base: .82, wall: .30 + .45 * p * power, beam: (.16 + .42 * (even ? p : .15)) * power, spot: (.14 + .42 * (even ? .15 : p)) * power };
+  for (const k in L) if (V[k]) { g.globalCompositeOperation = k === 'base' ? 'source-over' : 'lighter'; g.globalAlpha = Math.min(1, L[k]); g.drawImage(V[k], x, y, W_, H); }
+  g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; if (y + H < h) { g.fillStyle = '#07050c'; g.fillRect(0, y + H - 2, w, h); }
+}
+function pit(beat, power) {                                       // the front rows, in front of the players
+  if (!IMG.v_crowd) return; const slim = G.boss && w < h * 1.15, W_ = Math.max(w * 1.04, h * 1.5), H = W_ * 9 / 16, b = calm ? 0 : Math.abs(Math.sin(beat * Math.PI)) * h * .012 * power; if (!slim) g.drawImage(IMG.v_crowd, (w - W_) / 2, h * 1.075 - H - b, W_, H);
+}
 function draw(t, ms) {
   const beat = t / G.beat, p = calm ? .4 : Math.exp(-(beat - Math.floor(beat)) * 3.5);
   stage(beat, .45 + Math.max(...G.P.map(q => q.crowd)) / 100 * .6);
-  if (G.boss) drawBoss(t, beat);
-  for (const q of G.P) drawHero(q, t);
-  for (const q of G.P) road(q, t, ms, beat, p);
+  if (G.boss) drawDuel(t, beat); else for (const q of G.P) drawHero(q, t);
+  if (G.venue) pit(beat, .8);
+  if (G.boss) { const a = Math.min(1, Math.max(0, (t + 4 * G.beat + .5) / .5)); if (a > 0) { g.save(); road(G.P[0], t, ms, beat, p, a); g.restore(); } if (a < 1) versusCard(t); }
+  else for (const q of G.P) road(q, t, ms, beat, p);
   overlay(t);
 }
-function road(P, t, ms, beat, p) {
-  layout(P); geo.sway = has(P, 'wobble') ? ms / 260 : 0;
-  const ah = P.ah, look = LOOK[G.s.key], plain = P.D.plain, grey = has(P, 'grey'), ink = l => grey ? '#a8a0ad' : LANE[l], small = has(P, 'tiny') ? .6 : 1;
-  const top = S(1), bot = S(-.16);
+function road(P, t, ms, beat, p, open = 1) {
+  layout(P); geo.sway = has(P, 'wobble') ? ms / 260 : 0; geo.cut = has(P, 'glitch') ? 1 + (calm ? 0 : Math.floor(ms / 420) * .5) : 0;
+  const ah = P.ah * (has(P, 'tempo') ? 1 + .32 * Math.sin((6 - P.eff.tempo + t) * 2.1) : 1), look = LOOK[G.s.key], plain = P.D.plain, grey = has(P, 'grey'), ink = l => grey ? '#a8a0ad' : LANE[l], small = has(P, 'tiny') ? .6 : 1;
+  const top = S(1), bot = S(-.16); if (open < 1) { g.beginPath(); g.rect(0, h - (h - Y(top) + 40) * open, w, h); g.clip(); }
   // road
   let gr = g.createLinearGradient(0, Y(top), 0, Y(bot)); gr.addColorStop(0, '#0a0610a0'); gr.addColorStop(.16, '#0a0610e0'); gr.addColorStop(1, '#0a0610f2');
   g.fillStyle = gr; quad(-1, 1, top, bot); g.fill();
@@ -366,6 +381,15 @@ function road(P, t, ms, beat, p) {
       for (let k = 0; k < 4; k++) { const q = k * 1.7 + i; g.beginPath(); g.arc(x + Math.cos(q) * R * 1.45, y + Math.sin(q) * R * 1.05, R * .12, 0, 7); g.fill(); }
     }); g.globalAlpha = 1;
   }
+  if (has(P, 'dust')) {                                          // sand blowing across, thickest in the middle
+    const a = Math.max(0, Math.min(1, P.eff.dust - t, (6 - P.eff.dust + t) * 3)); for (let i = 0; i < 15; i++) { const k = ((calm ? 0 : t * .22) + i * .618) % 1, s_ = .56 + (i * .382 % 1) * .33, x = X(-1.25 + k * 2.5, s_), y = Y(s_), R = geo.lw * (.75 + .35 * Math.sin(i * 2.7)) * s_, q = g.createRadialGradient(0, 0, 0, 0, 0, R); q.addColorStop(0, '#d0a873'); q.addColorStop(.5, '#b98f5ccc'); q.addColorStop(1, '#a87f4c00'); g.globalAlpha = a * .9 * Math.min(1, k * 6, (1 - k) * 6); g.fillStyle = q; g.save(); g.translate(x, y); g.scale(1.25, .62); g.fillRect(-R, -R, 2 * R, 2 * R); g.restore(); } g.globalAlpha = 1;
+  }
+  if (has(P, 'lights')) {                                        // darkness, with one lamp sweeping up and down the road
+    const a = Math.max(0, Math.min(1, P.eff.lights - t, (6 - P.eff.lights + t) * 3)), c = calm ? .70 : .67 + .08 * Math.sin(ms / 620), y0 = Y(top), y1 = Y(bot), at = v => Math.max(0, Math.min(1, (Y(v) - y0) / (y1 - y0))), q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, '#05030a'); q.addColorStop(at(c - .10), '#05030a'); q.addColorStop(at(c), '#05030a00'); q.addColorStop(at(c + .09), '#05030a'); q.addColorStop(at(.86), '#05030a'); q.addColorStop(at(.95), '#05030a00'); q.addColorStop(1, '#05030a00'); g.globalAlpha = a * .93; g.fillStyle = q; quad(-1.04, 1.04, top, bot); g.fill(); g.globalAlpha = 1;
+  }
+  if (has(P, 'petals')) {                                        // marigolds drifting down the road
+    const a = Math.max(0, Math.min(1, P.eff.petals - t, (6 - P.eff.petals + t) * 3)); for (let i = 0; i < 16; i++) { const k = ((calm ? 0 : t * .16) + i * .618) % 1, s_ = .55 + k * .37, u = (i * .7548 % 1) * 1.8 - .9 + (calm ? 0 : .08 * Math.sin(t * 2 + i)), x = X(u, s_), y = Y(s_), R = geo.lw * .24 * s_; g.globalAlpha = a * Math.min(1, (1 - k) * 6, k * 8 + .1); for (let j = 0; j < 8; j++) { const q = j * Math.PI / 4 + i; g.fillStyle = j % 2 ? '#ff8a0a' : '#ffb21a'; g.beginPath(); g.arc(x + Math.cos(q) * R * .55, y + Math.sin(q) * R * .45, R * .48, 0, 7); g.fill(); } g.fillStyle = '#e0560a'; g.beginPath(); g.arc(x, y, R * .4, 0, 7); g.fill(); } g.globalAlpha = 1;
+  }
   // hit bursts
   g.globalCompositeOperation = 'lighter';
   P.fx = P.fx.filter(f => t - f.at < .45);
@@ -388,26 +412,15 @@ function road(P, t, ms, beat, p) {
   if (t < 0) { const n = Math.ceil(-t / G.beat); if (n <= 4) shout(n, geo.cx, h * .52, geo.hw * .5, '#ffd43a'); }
   // active effects ride the rail as shrinking bars
   let ey = Y(.66); for (const k in P.eff) if (has(P, k)) { const E = EFF[k], x = X(-1, .6) - 8, lw = Math.min(110, geo.lw); g.fillStyle = '#0a0610cc'; g.fillRect(x - lw, ey, lw, 8); g.fillStyle = E.good ? '#58e04a' : '#ff5a4d'; g.fillRect(x - lw, ey, lw * Math.min(1, (P.eff[k] - t) / E.sec), 8); g.font = '700 14px Barlow,sans-serif'; g.textAlign = 'right'; g.lineWidth = 4; g.strokeStyle = '#0a0610'; const nm = E.name.split(':')[0]; g.strokeText(nm, x, ey - 5); g.fillText(nm, x, ey - 5); g.textAlign = 'center'; ey += 34; }
-  if (P.note && t - P.note.at < 1.8) shout(P.note.text, geo.cx, G.boss ? h * .41 : Y(.585), Math.min(26, geo.hw * .105), P.note.good ? '#7dff6a' : '#ff7a6d', Math.min(1, (1.8 - t + P.note.at) * 2));
-}
-const flashImg = {};
-function drawBoss(t, beat) {
-  const b = G.boss, reel = b.finT !== null && b.deadAt === null, mad = t - b.act < 1.2 || b.W.some(a => !a.done && t > a.from - 1.2 && t < a.t + .2), im = IMG[b.key + (mad ? '_b' : '_a')]; if (!im) return;
-  const H = h * .355, W_ = H * 4 / 3, hit = calm ? 0 : Math.max(0, 1 - (t - b.hurt) * 7), dead = b.deadAt === null ? 0 : Math.min(1, (t - b.deadAt) / 1.6), lunge = t - b.act < .5 && t >= b.act ? Math.sin((t - b.act) * Math.PI * 2) * h * .05 : 0;
-  const x = w / 2 - W_ / 2 + Math.sin(t * 60) * hit * 5, y = h * .015 + (calm ? 0 : Math.abs(Math.sin(beat * Math.PI)) * -h * .008) + lunge + dead * dead * h * .5;
-  const gl = g.createRadialGradient(w / 2, y + H * .5, 0, w / 2, y + H * .5, H * .8); gl.addColorStop(0, b.glow + (mad ? '77' : '44')); gl.addColorStop(1, b.glow + '00'); g.globalAlpha = 1 - dead; g.fillStyle = gl; g.fillRect(w / 2 - H, y - H * .3, H * 2, H * 1.6);
-  g.save(); g.globalAlpha = 1 - dead; g.translate(x + W_ / 2, y + H / 2); g.rotate(dead * .7 + (reel && !calm ? Math.sin(t * 5) * .11 : 0)); g.drawImage(im, -W_ / 2, -H / 2, W_, H);
-  if (hit > .05) { let f = flashImg[im.src]; if (!f) { f = flashImg[im.src] = document.createElement('canvas'); f.width = im.naturalWidth; f.height = im.naturalHeight; const q = f.getContext('2d'); q.drawImage(im, 0, 0); q.globalCompositeOperation = 'source-atop'; q.fillStyle = '#fff'; q.fillRect(0, 0, f.width, f.height); } g.globalAlpha = hit * .13 * (1 - dead); g.drawImage(f, -W_ / 2, -H / 2, W_, H); }
-  g.restore();
+  if (P.note && t - P.note.at < 1.8) shout(P.note.text, geo.cx, G.boss ? Y(.615) : Y(.585), Math.min(26, geo.hw * .105), P.note.good ? '#7dff6a' : '#ff7a6d', Math.min(1, (1.8 - t + P.note.at) * 2));
 }
 function overlay(t) {
   g.textAlign = 'center'; const b = G.boss;
   if (b) {
-  const bw = Math.min(420, w * .42), bx = w / 2 - bw / 2, by = h * .325 - 22; g.textAlign = 'center';
-  g.fillStyle = '#0a0610d8'; g.fillRect(bx - 4, by - 4, bw + 8, 22); if (b.finT === null) { g.fillStyle = '#ff3b30'; g.fillRect(bx, by, bw * b.hp / b.max, 14); } else { g.fillStyle = '#ffd43a'; g.fillRect(bx, by, bw * Math.max(0, Math.min(1, (b.finT - t) / (b.finT - b.finFrom))), 14); }
-  shout(b.finT !== null && b.deadAt === null ? 'Finish!' : b.name, w / 2, by - 8, 19, '#fff6ea');
+    const e = $('de1').firstChild, fin = b.finT !== null; e.style.width = (fin ? Math.max(0, Math.min(1, (b.finT - t) / (b.finT - b.finFrom))) : b.hp / b.max) * 100 + '%'; e.style.background = fin ? '#ffd43a' : '#ff3b30';
+    const tx = fin && b.deadAt === null ? 'Finish the phrase!' : b.deadAt !== null ? 'Beaten' : BOSS[b.key].say; if ($('ds').textContent !== tx) $('ds').textContent = tx;
   }
-  if (b && b.say && t - b.say.at < (b.say.long ? 3 : 1.8)) shout(b.say.text, w / 2, h * .365, Math.min(28, w * .032), b.say.good ? '#7dff6a' : '#ffd43a');
+  if (b && b.say && t - b.say.at < (b.say.long ? 3 : 1.8)) shout(b.say.text, w / 2, w < h * 1.15 ? h * .5 : h * .232, Math.min(28, w * .032), b.say.good ? '#7dff6a' : '#ffd43a');
   if (G.vs) { g.fillStyle = '#ffffff22'; g.fillRect(w / 2 - 1, h * .2, 2, h * .8); }
   const L = G.s.lyrics.find(l => t > l[0] - 1 && t < l[1] + .25);
   if (L && !b) {                                                    // sing-along line, lit word by word
@@ -416,7 +429,7 @@ function overlay(t) {
     g.fillStyle = '#0a0610d0'; g.fillRect(x - 14, y - px, sum + 24, px * 1.4); parts.forEach((q, i) => { g.fillStyle = t >= L[3][i][0] ? '#ffd43a' : '#fff6ea'; g.fillText(q, x, y); x += W_[i]; }); g.textAlign = 'center';
   }
   if (G.demo) { g.font = '700 16px Barlow,sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'left'; g.fillText('Demo', 14, h - 14); g.textAlign = 'center'; }
-  if (G.vs) G.P.forEach(p => $('vs' + p.i).textContent = total(p).toLocaleString()); else $('score').textContent = total(G.P[0]).toLocaleString();
+  if (G.vs) G.P.forEach(p => $('vs' + p.i).textContent = total(p).toLocaleString()); else $(b ? 'dscore' : 'score').textContent = total(G.P[0]).toLocaleString();
   $('prog').firstChild.style.width = Math.max(0, Math.min(100, t / G.s.end * 100)) + '%';
 }
 function frame(ms) {
@@ -428,20 +441,23 @@ function frame(ms) {
 }
 
 // ---------- screens
-const SCR = ['menu', 'load', 'paused', 'calib', 'res', 'setup', 'heroes'];
+const SCR = ['menu', 'tour', 'load', 'paused', 'calib', 'res', 'setup', 'heroes'];
 function show(id) { SCR.forEach(s => $(s).hidden = s !== id); $('hud').hidden = !(id === null || id === 'paused'); }
 let menuTicket = 0;
 async function begin(demo) {
   audio(); const mine = ++menuTicket; mode = 'load'; show('load');
-  try { await Promise.all([loadSong(save.song), art]); }
-  catch (e) { console.error(e); mode = 'menu'; show('menu'); $('start').textContent = 'Could not load. Try again'; return; }
+  const V = save.mode === 'boss' ? BOSS[save.boss].stage : run && run.venue;
+  try { await Promise.all([loadSong(save.song), art, V && venue(V), V && !IMG.v_crowd && img('v_crowd', 'img/v_crowd.webp'), save.mode === 'boss' && loadDuel(save.boss, save.hero)]); }
+  catch (e) { console.error(e); if (run) { openTour(run.i); $('tstory').textContent = 'That song could not load. Try again.'; return; } mode = 'menu'; show('menu'); $('start').textContent = 'Could not load. Try again'; return; }
   if (mine !== menuTicket) return;
-    await ctx.resume(); dress(save.song); newGame(demo); $('hud').className = save.mode; $('mlabel').textContent = G.boss ? 'Your energy' : 'Crowd'; G.P.forEach(p => { counts(p); abilityHud(p); }); await Promise.all(G.P.map(p => dressHero(p.hero))); show(null); document.activeElement?.blur(); mode = 'play';
-  runFrom(-4 * G.beat - .4); G.lastFrame = -9;
+  await ctx.resume(); dress(save.song); newGame(demo); $('hud').className = save.mode; if (G.boss) duelHud(); G.P.forEach(p => { counts(p); abilityHud(p); }); await Promise.all(G.P.map(p => dressHero(p.hero))); show(null); document.activeElement?.blur(); mode = 'play';
+  $('quit').textContent = run ? 'Back to the map' : 'Song list'; runFrom(-4 * G.beat - (G.boss ? DUEL_LEAD : .4)); G.lastFrame = -99;
 }
+function skipIntro() { if (G && G.boss && G.now < -4 * G.beat - .6) { runFrom(-4 * G.beat - .4); G.lastFrame = -99; return true; } return false; }
 function pause() { if (mode !== 'play') return; mode = 'paused'; G.at = G.now; for (const p of G.P) { p.down = [0, 0, 0, 0]; for (const n of p.notes) if (n.on) { n.on = false; n.drop = G.now; } } stopSrc(); show('paused'); $('resume').focus(); }
 function resume() { if (mode !== 'paused') return; audio(); const p = Math.max(G.at - 2, -4 * G.beat - .4); show(null); document.activeElement?.blur(); G.lastFrame = 99; mode = 'play'; runFrom(p); for (const q of G.P) { q.word = null; q.fx = []; q.str = null; } }
-function toMenu() { menuTicket++; stopSrc(); mode = 'menu'; paint(); show('menu'); $('start').focus(); }
+function leave() { if (run) { const i = run.i; menuTicket++; stopSrc(); mode = 'menu'; openTour(i); } else toMenu(); }
+function toMenu() { menuTicket++; stopSrc(); mode = 'menu'; endRun(); paint(); show('menu'); $('start').focus(); }
 function finish(failed) {
   mode = 'res'; stopSrc(); if (G.vs) return versus(); $('vres').hidden = true; $('sres').hidden = false; const p = G.P[0], B = G.boss, a = accuracy(p), sc = total(p), gr = failed ? 'F' : a >= 95 ? 'S' : a >= 88 ? 'A' : a >= 78 ? 'B' : a >= 65 ? 'C' : 'D';
   const id = bestId(), old = save.best[id], best = !failed && !G.demo && (!old || sc > old.score);
@@ -452,15 +468,17 @@ function finish(failed) {
   $('rstat').innerHTML = [['Accuracy', a.toFixed(1) + '%'], ['Best streak', p.max], ['Holds kept', p.holds + ' of ' + hn], ['Stray keys', p.stray], ...(save.fx ? [['Boosts', p.boosts], ['Traps hit', p.sprung]] : []), ...(B ? [['Attacks cancelled', p.cancels], ['Attacks blocked', B.W.filter(x => x.done && !x.skip && x.notes.every(n => n.j >= 0 && n.j < 4)).length + ' of ' + B.W.filter(x => x.done && !x.skip).length]] : [])].map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('');
   const m = Math.max(1, ...p.n);
   $('rbars').innerHTML = JUDGE.map((J, i) => `<div class="bar" style="--k:${J.col}"><span>${J.name}</span><i style="width:${Math.max(1, p.n[i] / m * 100)}%"></i><b>${p.n[i]}</b></div>`).join('');
+  const T = run && !G.demo ? tourResult(p, !!failed, a) : null; $('tres').hidden = !T; $('tnext').hidden = !(T && T.next); $('tomenu').textContent = run ? 'Back to the map' : 'Song list'; $('again').className = T && T.next ? '' : 'go';
+  if (T) { $('tres').innerHTML = `${starRow(T.got)}<div><h2>${T.head}</h2><p>${T.say}</p></div>`; $('tres').className = T.end ? 'end' : ''; if (T.next) { $('tnext').textContent = T.next[0]; $('tnext').onclick = T.next[1]; } }
   showReward(reward([{ p, acc: a, failed: !!failed, boss: B && B.key }])); show('res'); hist();
   const d = [...p.devs].sort((x, y) => x - y), med = d.length ? Math.round(d[d.length >> 1] * 1000) : 0;
   $('rtime').textContent = d.length ? `${p.early} early, ${p.late} late. Typical hit: ${med === 0 ? 'dead on' : Math.abs(med) + ' ms ' + (med < 0 ? 'early' : 'late')}.` : 'No notes hit.';
   $('fix').hidden = G.demo || d.length < 30 || Math.abs(med) < 12; $('fix').textContent = `Shift sync by ${med} ms`; $('fix').onclick = () => { setOff(save.offset + med); $('fix').hidden = true; };
-  $('again').focus();
+  $(T && T.next ? 'tnext' : 'again').focus();
 }
 const bestId = () => save.song + '-' + save.diff + (save.mode === 'boss' ? '-' + save.boss : '') + (save.fx ? '-fx' : '');
 function versus() {
-  const [a, b] = G.P, x = total(a), y = total(b); $('sres').hidden = true; $('vres').hidden = false; if (!G.demo) save.duels = (save.duels || 0) + 1; showReward(reward([a, b].map((p, i) => ({ p, acc: accuracy(p), failed: false, won: i ? y > x : x > y })))); show('res'); $('fix').hidden = true;
+  const [a, b] = G.P, x = total(a), y = total(b); $('sres').hidden = $('tres').hidden = $('tnext').hidden = true; $('again').className = 'go'; $('tomenu').textContent = 'Song list'; $('vres').hidden = false; if (!G.demo) save.duels = (save.duels || 0) + 1; showReward(reward([a, b].map((p, i) => ({ p, acc: accuracy(p), failed: false, won: i ? y > x : x > y })))); show('res'); $('fix').hidden = true;
   $('vwin').textContent = x === y ? 'Dead heat' : `Player ${x > y ? 1 : 2} wins${G.demo ? ' (demo)' : ''}`;
   $('vcols').innerHTML = G.P.map(p => `<div><h2>Player ${p.i + 1}, ${p.D.name}</h2><div class="num" style="font-size:36px">${total(p).toLocaleString()}</div><p>${accuracy(p).toFixed(1)}% accuracy, best streak ${p.max}</p>` + JUDGE.map((J, i) => `<div class="bar" style="--k:${J.col}"><span>${J.name}</span><i style="width:${Math.max(1, p.n[i] / Math.max(1, ...a.n, ...b.n) * 100)}%"></i><b>${p.n[i]}</b></div>`).join('') + '</div>').join('');
   $('again').focus();
@@ -501,6 +519,7 @@ function paint() {
     return `<button data-s="${k}" aria-pressed="${k === save.song}"><i>${i + 1}</i><span><b>${s.title}</b><small>${/vocals/.test(s.style) ? 'With vocals, ' : ''}${s.charts[save.diff].length} notes${b && save.mode !== 'vs' ? `, best ${b.grade} ${b.score.toLocaleString()}` : ''}</small></span><em>${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}</em></button>`;
   }).join('') + '</div>';
   $('start').textContent = 'Play ' + song().title;
+  const F = frontier(), n = allStars(); $('totour').style.backgroundImage = `linear-gradient(90deg,#1a0f24f2 30%,#1a0f2466),url(img/v_${TOUR[F].id}_base.jpg)`; $('totour').innerHTML = `<span><b>World Tour</b><small>${n ? (beaten(9) ? 'Tour complete' : `Stop ${F + 1} of 10: ${TOUR[F].city}`) + `, ${n} of 120 stars` : 'Story mode: 10 cities, 10 stages, 10 bosses'}</small></span><em>${n ? 'Continue' : 'Start the tour'}</em>`;
   heroCards(); segs('modes', { solo: 'Solo', boss: 'Boss', vs: '2 players' }, save.mode); segs('diffs', names(DIFF), save.diff); segs('diffs2', names(DIFF), save.diff2); segs('pads', { wasd: 'Arrows + WASD', dfjk: 'Arrows + DFJK' }, save.pad);
   $('dl').textContent = save.mode === 'vs' ? `Player 1 (${PADS[save.pad].name})` : 'Difficulty'; $('p2').hidden = save.mode !== 'vs'; $('bossrow').hidden = save.mode !== 'boss';
   $('bosses').innerHTML = Object.entries(BOSS).map(([k, b]) => `<button data-v="${k}" aria-pressed="${k === save.boss}"><img src="img/${k}_a.webp" alt="" width="640" height="480">${b.name}</button>`).join('');
@@ -523,17 +542,19 @@ $('sp-').onclick = () => sp(-.1); $('sp+').onclick = () => sp(.1); $('of-').oncl
 for (const k of ['fail', 'fx', 'turbo']) $(k).onclick = () => { save[k] = !save[k]; store(); paint(); };
 $('set').onclick = () => { show('setup'); $('sdone').focus(); }; $('sdone').onclick = toMenu;
 $('start').onclick = () => begin(false); $('demo').onclick = () => begin(true); $('cal').onclick = calStart; $('cdone').onclick = calStop;
-$('pause').onclick = $('pause2').onclick = pause; $('resume').onclick = resume; $('restart').onclick = () => begin(G.demo); $('again').onclick = () => begin(G.demo); $('quit').onclick = $('tomenu').onclick = toMenu;
+$('pause').onclick = $('pause2').onclick = pause; $('resume').onclick = resume; $('restart').onclick = () => begin(G.demo); $('again').onclick = () => begin(G.demo); $('quit').onclick = $('tomenu').onclick = leave; $('pause3').onclick = pause;
 
 // ---------- input
 const lane = c => c in ARROWS ? [G && G.vs ? 1 : 0, ARROWS[c]] : c in PADS[save.pad].keys ? [0, PADS[save.pad].keys[c]] : [];
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const [who, l] = lane(e.code);
+  if (mode === 'play' && (l !== undefined || e.code === 'Space' || e.code === 'Enter') && skipIntro()) { e.preventDefault(); return; }
   if (mode === 'play') { if (l !== undefined) { e.preventDefault(); if (!e.repeat) press(who, l, e.timeStamp); } else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) useAbility(0); } else if (G.vs && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); if (!e.repeat) useAbility(1); } else if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); pause(); } }
   else if (mode === 'cal') { if (l !== undefined) { e.preventDefault(); if (!e.repeat) calTap(e.timeStamp); } else if (e.code === 'Escape') calStop(); }
   else if (mode === 'paused' && e.code === 'Escape') resume();
-  else if (mode === 'menu' && !$('heroes').hidden && e.code === 'Escape') toMenu();
+  else if (mode === 'menu' && !$('heroes').hidden && e.code === 'Escape') heroesDone();
+  else if (mode === 'menu' && !$('tour').hidden && e.code === 'Escape') toMenu();
   else if (mode === 'menu' && !$('menu').hidden && album !== null && e.code === 'Escape') closeAlbum();
   else if (mode === 'menu' && !$('menu').hidden && e.code in ARROWS && songs.length) {
     e.preventDefault();
@@ -547,12 +568,12 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { const [who, l] = lane(e.code); if (l !== undefined) release(who, l, e.timeStamp); });
 const fingers = {};
-cv.addEventListener('pointerdown', e => { if (mode !== 'play') return; const i = G.vs && e.clientX > w / 2 ? 1 : 0; layout(G.P[i]); const l = Math.floor((e.clientX - geo.cx) / geo.lw + 2); if (l < 0 || l > 3) return; fingers[e.pointerId] = [i, l]; press(i, l, e.timeStamp); });
+cv.addEventListener('pointerdown', e => { if (mode !== 'play' || skipIntro()) return; const i = G.vs && e.clientX > w / 2 ? 1 : 0; layout(G.P[i]); const l = Math.floor((e.clientX - geo.cx) / geo.lw + 2); if (l < 0 || l > 3) return; fingers[e.pointerId] = [i, l]; press(i, l, e.timeStamp); });
 for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerId in fingers) { release(...fingers[e.pointerId], e.timeStamp); delete fingers[e.pointerId]; } });
 addEventListener('blur', pause); document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // ---------- start
-bindHeroes();
+bindHeroes(); bindTour();
 document.fonts?.load('20px "Dela Gothic One"');
 fetch('songs.json').then(r => r.json()).then(async s => { const rank = GENRES.flatMap(q => q.songs); songs = s.sort((a, b) => rank.indexOf(a.key) - rank.indexOf(b.key)); if (!song()) save.song = s[0].key; if (!DIFF[save.diff]) save.diff = 'easy'; if (!PADS[save.pad]) save.pad = 'wasd'; paint(); $('start').focus(); await art; dress(save.song); });
 requestAnimationFrame(frame);
