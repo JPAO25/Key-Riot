@@ -43,6 +43,7 @@ Progress is saved in the browser's local storage.
 | Path | What it holds |
 |---|---|
 | `index.html` | Page, menus and styles |
+| `icons.js` | The note and gear pictures in one file, made by `tools/pack_icons.py` |
 | `tables.js` | Lanes, timing windows, difficulties, albums, bosses, effects, saved settings |
 | `heroes.js` | Heroes, gear, badges, XP, abilities and the Character menu |
 | `tour.js` | World Tour stops, story, map, stars and unlocking. Songs added to an album in `tables.js` join the Arena Tour by themselves |

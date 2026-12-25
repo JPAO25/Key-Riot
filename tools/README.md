@@ -65,5 +65,6 @@ Rendering is on the CPU. On two cores, a hero takes about 10 minutes, plus 5 for
 - `human.py` loads the base mesh, shapes it, and poses its skeleton.
 - `hero3d.py` has skin, hair and eye materials; `perf.py` adds hair, beards and simulated clothing.
 - `cast.py` defines the five heroes, their outfits and all the gear. `villain.py` does the same for the bosses.
+- `pack_icons.py` bundles the small pictures in `icons/` into `../icons.js`. The two packing scripts above run it for you.
 - `gear2.py` adds the World Tour gear, and `venues.py` builds the ten stages.
 - `shapes.py` has helpers for the badge.

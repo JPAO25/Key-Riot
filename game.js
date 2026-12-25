@@ -68,7 +68,7 @@ const img = (k, src) => new Promise(ok => { const i = new Image(); i.onload = i.
 const art = Promise.all([['base', 'jpg'], ['beam', 'jpg'], ['wall', 'jpg'], ['spot', 'jpg'], ['crowd', 'webp'],
   ['trap', 'webp'],
   ...Object.keys(BOSS).flatMap(b => [[b + '_a', 'webp'], [b + '_b', 'webp']]),
-  ...[0, 1, 2, 3].flatMap(l => ['note', 'gem', 'star', 'rec', 'grec', 'hit', 'ghit'].map(k => [k + l, 'webp']))].map(([k, e]) => img(k, `img/${k}.${e}`)));
+  ...[0, 1, 2, 3].flatMap(l => ['note', 'gem', 'star', 'rec', 'grec', 'hit', 'ghit'].map(k => [k + l, 'webp']))].map(([k, e]) => img(k, ICON[k] || `img/${k}.${e}`)));
 function dullGems() {                                              // colourless notes for the blackout effect
   for (let l = 0; l < 4; l++) {
     const i = IMG['gem' + l]; if (!i || IMG['dull' + l]) continue;

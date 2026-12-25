@@ -161,7 +161,7 @@ function reward(list) {
     return `<div class="pay"><canvas width="160" height="160" data-face="${k}"></canvas><div><b>${HEROES[k].name}: +${xp} XP</b><span>${now > was ? `Level up! Now level ${now}${now === 5 || now === 10 ? `, and ${HEROES[k].skill} is stronger` : ''}` : `Level ${now}`}</span>${got.length ? `<span>New badge${got.length > 1 ? 's' : ''}: ${got.map(b => badgeName(b)).join(', ')}</span>` : ''}</div></div>`;
   }).join('');
   store();
-  return out_ + (gear.length ? `<div class="pay new">${gear.map(k => `<figure><img src="img/t_${k}.webp" alt=""><figcaption>${GEAR[k].name}</figcaption></figure>`).join('')}<div><b>New gear unlocked</b><button id="wear">Try it on</button></div></div>` : '');
+  return out_ + (gear.length ? `<div class="pay new">${gear.map(k => `<figure><img src="${ICON['t_' + k]}" alt=""><figcaption>${GEAR[k].name}</figcaption></figure>`).join('')}<div><b>New gear unlocked</b><button id="wear">Try it on</button></div></div>` : '');
 }
 function showReward(html) { $('reward').innerHTML = html; $('reward').hidden = !html; document.querySelectorAll('[data-face]').forEach(c => face(c, c.dataset.face)); if ($('wear')) $('wear').onclick = () => { stopSrc(); mode = 'menu'; const t = run && run.i; endRun(); openHeroes(); if (t !== null) { fromTour = true; stop = t; } }; }
 
@@ -181,7 +181,7 @@ function paintHeroes() {
   $('hgrid').className = tab === 'badges' ? 'bd' : '';
   $('hgrid').innerHTML = tab === 'badges'
     ? Object.entries(BADGES).map(([id, b]) => `<div class="${S_.badges[id] ? 'got' : ''}"><span class="coin">${b.boss ? `<img src="img/${b.img}.webp" alt="">` : `<i>${b.mark}</i>`}</span><b>${badgeName(id)}</b><small>${S_.badges[id] ? 'Earned' : b.boss ? 'Beat this boss with ' + H.name : b.how}</small></div>`).join('')
-    : (tab === 'inst' ? '' : `<button data-g="" aria-pressed="${!S_.gear[tab]}"><span class="none"></span><b>None</b></button>`) + Object.entries(GEAR).filter(x => x[1].slot === tab).map(([id, x]) => { const own = save.owned.includes(id); return `<button data-g="${id}" aria-pressed="${S_.gear[tab] === id}" class="${own ? '' : 'lock'}" ${own ? '' : 'aria-disabled="true"'}><img src="img/t_${id}.webp" alt=""><b>${x.name}</b><small>${own ? perkText(x.perk) || 'Your first instrument' : x.how + (x.need ? ` (${x.need(W_).join(' of ')})` : '')}</small></button>`; }).join('');
+    : (tab === 'inst' ? '' : `<button data-g="" aria-pressed="${!S_.gear[tab]}"><span class="none"></span><b>None</b></button>`) + Object.entries(GEAR).filter(x => x[1].slot === tab).map(([id, x]) => { const own = save.owned.includes(id); return `<button data-g="${id}" aria-pressed="${S_.gear[tab] === id}" class="${own ? '' : 'lock'}" ${own ? '' : 'aria-disabled="true"'}><img src="${ICON['t_' + id]}" alt=""><b>${x.name}</b><small>${own ? perkText(x.perk) || 'Your first instrument' : x.how + (x.need ? ` (${x.need(W_).join(' of ')})` : '')}</small></button>`; }).join('');
   document.querySelectorAll('#heroes [data-face]').forEach(c => face(c, c.dataset.face));
 }
 function heroCards() {

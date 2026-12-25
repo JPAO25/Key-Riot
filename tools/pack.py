@@ -14,13 +14,13 @@ for f in glob.glob(HERE+'build/people/*.png'):
     im=Image.open(f)
     if b.endswith('i_gold'):im=gild(im)
     if b.startswith('thumb_'):
-        im=lift(im,.75);im=im.crop(im.getbbox());s=170/max(im.size);im=im.resize((max(1,round(im.width*s)),max(1,round(im.height*s))),Image.LANCZOS);c=Image.new('RGBA',(180,180));c.paste(im,((180-im.width)//2,(180-im.height)//2));sv(c,O+'t_'+b[6:]+'.webp',86)
+        im=lift(im,.75);im=im.crop(im.getbbox());s=170/max(im.size);im=im.resize((max(1,round(im.width*s)),max(1,round(im.height*s))),Image.LANCZOS);c=Image.new('RGBA',(180,180));c.paste(im,((180-im.width)//2,(180-im.height)//2));sv(c,HERE+'icons/t_'+b[6:]+'.webp',86)
     elif b.startswith('boss_'):
         a=np.asarray(lift(im,.78)).astype(float);h=a.shape[0];y=np.arange(h)/h;a[...,3]*=np.clip((1-y)/.16,0,1)[:,None]**1.2;sv(Image.fromarray(a.astype(np.uint8)),O+b[5:]+'.webp',86)
     else:sv(lift(im,.82),O+'h_'+b+'.webp');n+=1
     m=re.match(r'riff_(b_\w+)$',b)
     if m:
-        t=lift(im,.75);t=t.crop(t.getbbox());t.thumbnail((172,172),Image.LANCZOS);c=Image.new('RGBA',(180,180));c.paste(t,((180-t.width)//2,(180-t.height)//2));sv(c,O+'t_'+m[1]+'.webp',86)
+        t=lift(im,.75);t=t.crop(t.getbbox());t.thumbnail((172,172),Image.LANCZOS);c=Image.new('RGBA',(180,180));c.paste(t,((180-t.width)//2,(180-t.height)//2));sv(c,HERE+'icons/t_'+m[1]+'.webp',86)
 print(n,'layers')
 p=HERE+'../heroes.js';s=open(p).read();s=re.sub(r'HEAD = (/\*HEAD\*/)?\{[^}]*\};','HEAD = { '+', '.join(f'{k}: [{a}, {b}]' for k,(a,b) in hd.items())+' };',s);open(p,'w').write(s)
 # playing poses: one sheet per hero and instrument, picking arm on the first row and fretting hand on the second
@@ -52,3 +52,4 @@ for f in sorted(glob.glob(HERE+'build/people/full_*_0.png')):
 if FU:
     q=HERE+'../tables.js';s=open(q).read();line='const FULL = { '+', '.join(f'{k}: {json.dumps(v)}' for k,v in FU.items())+' };';s=re.sub(r'const FULL = \{[^}]*\};',lambda m:line,s) if 'const FULL' in s else s.rstrip('\n')+'\n'+line+'\n';open(q,'w').write(s)
 print(len(FU),'full-length players')
+import subprocess,sys;subprocess.run([sys.executable,HERE+'pack_icons.py'],check=True)
