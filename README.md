@@ -61,6 +61,7 @@ Progress is saved in the browser's local storage. The game loads nothing from ot
 | `teasers.json` | Which bytes of each song's MP3s hold its 5 second sample, made by `tools/teasers.py` |
 | `audio/` | Two MP3 stems per song: `-back` and `-lead` (the lead ducks when you miss) |
 | `dela.woff2`, `barlow-500.woff2`, `barlow-600.woff2`, `barlow-700.woff2` | Fonts, with their licences in `OFL-DelaGothicOne.txt` and `OFL-Barlow.txt` |
+| `LICENSE` | The MIT License |
 | `tests/` | Checks on the documents, data, pictures and saved scores. Run `node --test tests/*.mjs` (Node 22 or newer) |
 | `img/` | Stage, notes, heroes, bosses and covers, rendered in Blender |
 | `tools/` | The Python scripts that make the songs, charts and Blender art; see [tools/README.md](tools/README.md) |
@@ -72,3 +73,7 @@ Each chart entry in `songs.json` is `[seconds, lane, hold length]`, and `gain` e
 - Human base mesh for the heroes and bosses: [MakeHuman / MPFB](https://github.com/makehumancommunity/mpfb2) assets, CC0
 - Vocals on "Hold the Light": synthesized with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) voices
 - Fonts: Dela Gothic One and Barlow, both bundled, under the SIL Open Font License
+
+## License
+
+Key Riot's code, songs and pictures are free to use, change and share under the [MIT License](LICENSE). The two fonts keep their own license, the SIL Open Font License.
